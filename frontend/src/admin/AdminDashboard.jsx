@@ -6,28 +6,40 @@ import AnalyticsTab from "./components/AnalyticsTab";
 import ProductsTab from "./components/ProductsTab";
 import OrdersTab from "./components/OrdersTab";
 import CustomersTab from "./components/CustomersTab";
+import ReviewsModerationTab from "./components/ReviewsModerationTab";
 import AddProductModal from "./components/AddProductModal";
 import {
   TrendingUp,
   ShoppingBag,
-  Truck,
   Package,
   Users,
   Lock,
   Mail,
   ShieldCheck,
   ArrowRight,
+  Trash2,
+  X,
+  Sparkles,
+  AlertTriangle,
+  Layers,
+  BarChart3
 } from "lucide-react";
 
 export default function AdminDashboard() {
   const {
     PRODUCTS,
+    products,
+    deleteProduct,
+    addProduct,
+    resetProducts,
     formatVND,
     showToast,
     navigateTo,
     isAdmin,
     loginUser,
     logoutUser,
+    orders = [],
+    updateOrderStatus
   } = useShop();
 
   // Login Form state for Admin Login Screen
@@ -36,8 +48,11 @@ export default function AdminDashboard() {
   const [loginError, setLoginError] = useState("");
 
   const [adminTab, setAdminTab] = useState("ANALYTICS"); // 'ANALYTICS' | 'PRODUCTS' | 'ORDERS' | 'CUSTOMERS'
-  const [productList, setProductList] = useState(PRODUCTS);
+  const productList = products || PRODUCTS || [];
   const [searchTerm, setSearchTerm] = useState("");
+
+  // Delete Product Confirmation Modal State
+  const [productToDelete, setProductToDelete] = useState(null);
 
   // Add Product Modal
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -46,46 +61,6 @@ export default function AdminDashboard() {
   const [newProductPrice, setNewProductPrice] = useState("");
   const [newProductImage, setNewProductImage] = useState("");
   const [newProductTag, setNewProductTag] = useState("NEW 2026");
-
-  // Orders State
-  const [orders, setOrders] = useState([
-    {
-      id: "H2T-9042",
-      customer: "NGUYỄN VĂN AN",
-      email: "an.nguyen@domain.com",
-      date: "11/08/2026",
-      total: 2450000,
-      status: "DELIVERED",
-      items: "Áo Blazer Wool Tailored (M) x1",
-    },
-    {
-      id: "H2T-9041",
-      customer: "TRẦN THỊ BÍCH",
-      email: "bich.tran@domain.com",
-      date: "11/08/2026",
-      total: 1850000,
-      status: "SHIPPED",
-      items: "Quần Jeans Wide Leg Indigo (31) x1",
-    },
-    {
-      id: "H2T-9040",
-      customer: "LÊ HOÀNG NAM",
-      email: "nam.le@domain.com",
-      date: "10/08/2026",
-      total: 3200000,
-      status: "PROCESSING",
-      items: "Áo Sơ Mi Silk Satin (L) x2",
-    },
-    {
-      id: "H2T-9039",
-      customer: "PHẠM MINH ANH",
-      email: "minhanh.pham@domain.com",
-      date: "09/08/2026",
-      total: 1250000,
-      status: "DELIVERED",
-      items: "Kính Mát Minimalist Black (OneSize) x1",
-    },
-  ]);
 
   // Customers State
   const customers = [
@@ -134,32 +109,39 @@ export default function AdminDashboard() {
     const emailClean = adminEmailInput.trim().toLowerCase();
     if (emailClean === "admin@h2t.com" || emailClean === "admin") {
       if (adminPasswordInput !== "123456") {
-        setLoginError("Mật khẩu không chính xác! Mật khẩu Admin là: 123456");
+        setLoginError("Mật khẩu không chính xác! Mật khẩu Admin mặc định là: 123456");
         return;
       }
       loginUser(emailClean, adminPasswordInput, "H2T ADMINISTRATOR");
       setLoginError("");
     } else {
       setLoginError(
-        "Tài khoản không phải Admin. Vui lòng đăng nhập tài khoản: admin",
+        "Tài khoản không phải Admin. Vui lòng đăng nhập tài khoản: admin (mật khẩu: 123456)",
       );
     }
   };
 
   // Handlers
   const handleDeleteProduct = (id) => {
-    if (
-      window.confirm("Bạn có chắc chắn muốn xóa sản phẩm này khỏi hệ thống?")
-    ) {
-      setProductList((prev) => prev.filter((p) => p.id !== id));
-      showToast("ĐÃ XÓA SẢN PHẨM THÀNH CÔNG");
+    const p = productList.find((item) => item.id === id);
+    if (p) {
+      setProductToDelete(p);
+    } else {
+      deleteProduct(id);
+    }
+  };
+
+  const confirmDeleteProduct = () => {
+    if (productToDelete) {
+      deleteProduct(productToDelete.id);
+      setProductToDelete(null);
     }
   };
 
   const handleCreateProduct = (e) => {
     e.preventDefault();
     if (!newProductName || !newProductPrice) {
-      alert("Vui lòng điền tên và giá sản phẩm");
+      showToast("VUI LÒNG ĐIỀN TÊN VÀ GIÁ BÁN SẢN PHẨM");
       return;
     }
     const createdProduct = {
@@ -179,107 +161,114 @@ export default function AdminDashboard() {
       ],
       sizes: ["S", "M", "L", "XL"],
       tag: newProductTag,
-      description: "Sản phẩm mới thuộc bộ sưu tập H2T FASHION 2026.",
-      material: "100% Supima Cotton Luxury Thread",
+      description: "Thiết kế cao cấp thuộc bộ sưu tập H2T FASHION 2026.",
+      material: "100% Supima Organic Cotton Luxury Thread",
       careInstructions: "Giặt nhẹ bằng tay hoặc giặt khô.",
     };
 
-    setProductList([createdProduct, ...productList]);
+    addProduct(createdProduct);
     setIsAddModalOpen(false);
-    showToast(`ĐÃ THÊM SẢN PHẨM MỚI: ${createdProduct.name}`);
     setNewProductName("");
     setNewProductPrice("");
     setNewProductImage("");
   };
 
   const handleUpdateOrderStatus = (orderId, newStatus) => {
-    setOrders((prev) =>
-      prev.map((o) => (o.id === orderId ? { ...o, status: newStatus } : o)),
-    );
-    showToast(`ĐÃ CẬP NHẬT ĐƠN HÀNG #${orderId} THÀNH ${newStatus}`);
+    updateOrderStatus(orderId, newStatus);
   };
 
-  // IF NOT ADMIN: Render Dedicated Admin Login Screen (Matches Stitch Admin Portal Access)
+  // IF NOT ADMIN: Render Luxury Admin Login Screen
   if (!isAdmin) {
     return (
-      <div className="min-h-screen bg-[#0F0F0F] text-white flex items-center justify-center p-4">
-        <div className="w-full max-w-md bg-[#161616] border border-h2t-gold/30 p-8 shadow-2xl space-y-8 animate-fadeIn">
-          {/* Logo & Header */}
+      <div className="min-h-screen bg-gradient-to-br from-neutral-950 via-black to-neutral-950 text-white flex items-center justify-center p-4 font-sans relative overflow-hidden">
+        {/* Ambient Glows */}
+        <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-amber-500/10 rounded-full blur-3xl pointer-events-none" />
+        <div className="absolute bottom-1/4 right-1/4 w-96 h-96 bg-neutral-800/40 rounded-full blur-3xl pointer-events-none" />
+
+        <div className="w-full max-w-md bg-neutral-900/90 backdrop-blur-2xl border border-neutral-800 p-8 sm:p-10 rounded-3xl shadow-2xl space-y-8 animate-fadeIn relative z-10">
+          
           <div className="text-center space-y-3">
-            <div className="inline-flex items-center justify-center w-12 h-12 bg-h2t-gold text-h2t-dark rounded-full mb-2">
+            <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-gradient-to-tr from-amber-500 via-amber-400 to-amber-200 text-neutral-950 shadow-lg mx-auto mb-2">
               <ShieldCheck size={28} />
             </div>
-            <div className="flex items-center justify-center gap-2">
-              <span className="text-3xl font-black tracking-tighter text-white">
-                H2T
+            <div>
+              <h1 className="text-2xl font-black tracking-tight text-white uppercase">
+                H2T ATELIER
+              </h1>
+              <span className="text-[10px] font-mono font-bold uppercase tracking-[0.25em] text-amber-400 block pt-1">
+                RESTRICTED ADMIN PORTAL
               </span>
-              <span className="w-2.5 h-2.5 bg-h2t-gold rounded-full inline-block"></span>
             </div>
-            <p className="text-[10px] font-extrabold uppercase tracking-[0.3em] text-h2t-gold">
-              RESTRICTED ADMIN PORTAL LOGIN
+            <p className="text-xs text-neutral-400 max-w-xs mx-auto leading-relaxed">
+              Cổng xác thực bảo mật dành riêng cho ban quản trị và điều phối hệ thống.
             </p>
           </div>
 
+          {/* Login Error Notification */}
           {loginError && (
-            <div className="bg-red-950/60 border border-red-800 text-red-300 p-3 text-xs font-bold text-center">
+            <div className="p-3.5 bg-red-950/80 border border-red-500/50 text-red-300 text-xs font-bold text-center uppercase tracking-wider rounded-xl animate-shake">
               {loginError}
             </div>
           )}
 
           {/* Login Form */}
-          <form onSubmit={handleAdminLoginSubmit} className="space-y-5">
-            <div className="space-y-2">
-              <label className="block text-[10px] font-extrabold uppercase tracking-[0.2em] text-gray-400">
-                ADMIN EMAIL / USERNAME
+          <form onSubmit={handleAdminLoginSubmit} className="space-y-4">
+            <div className="space-y-1.5">
+              <label className="block text-[10px] font-black uppercase tracking-wider text-neutral-400">
+                TÀI KHOẢN ADMIN (Gợi ý: admin)
               </label>
               <div className="relative">
                 <Mail
                   size={16}
-                  className="absolute left-3 top-1/2 -translate-y-1/2 text-h2t-gold"
+                  className="absolute left-3.5 top-1/2 -translate-y-1/2 text-neutral-500"
                 />
                 <input
                   type="text"
-                  placeholder="admin@h2t.com"
+                  placeholder="admin"
                   value={adminEmailInput}
                   onChange={(e) => setAdminEmailInput(e.target.value)}
-                  className="w-full bg-[#1F1F1F] border border-gray-800 pl-10 pr-4 py-3 text-xs text-white font-mono focus:border-h2t-gold focus:outline-none"
+                  className="w-full bg-neutral-800/90 border border-neutral-700 focus:border-amber-400 pl-10 pr-4 py-3 text-xs font-bold text-white uppercase rounded-xl outline-none transition"
+                  required
                 />
               </div>
             </div>
 
-            <div className="space-y-2">
-              <label className="block text-[10px] font-extrabold uppercase tracking-[0.2em] text-gray-400">
-                PASSWORD
+            <div className="space-y-1.5">
+              <label className="block text-[10px] font-black uppercase tracking-wider text-neutral-400">
+                MẬT KHẨU (Gợi ý: 123456)
               </label>
               <div className="relative">
                 <Lock
                   size={16}
-                  className="absolute left-3 top-1/2 -translate-y-1/2 text-h2t-gold"
+                  className="absolute left-3.5 top-1/2 -translate-y-1/2 text-neutral-500"
                 />
                 <input
                   type="password"
                   placeholder="••••••••"
                   value={adminPasswordInput}
                   onChange={(e) => setAdminPasswordInput(e.target.value)}
-                  className="w-full bg-[#1F1F1F] border border-gray-800 pl-10 pr-4 py-3 text-xs text-white font-mono focus:border-h2t-gold focus:outline-none"
+                  className="w-full bg-neutral-800/90 border border-neutral-700 focus:border-amber-400 pl-10 pr-4 py-3 text-xs font-bold text-white rounded-xl outline-none transition"
+                  required
                 />
               </div>
             </div>
 
             <button
               type="submit"
-              className="w-full bg-h2t-gold text-h2t-dark font-black py-4 text-xs uppercase tracking-[0.25em] hover:bg-white transition-all duration-300 flex items-center justify-center gap-2 shadow-lg"
+              className="w-full bg-gradient-to-r from-amber-400 via-amber-300 to-amber-500 text-neutral-950 py-3.5 rounded-xl text-xs font-black uppercase tracking-[0.2em] hover:scale-[1.02] transition-all duration-200 flex items-center justify-center gap-2 shadow-lg shadow-amber-500/20 mt-2"
             >
-              ACCESS ADMIN DASHBOARD <ArrowRight size={16} />
+              <span>XÁC THỰC VÀO PORTAL</span>
+              <ArrowRight size={16} />
             </button>
           </form>
 
-          <div className="text-center pt-4 border-t border-gray-800">
+          {/* Quick Back to Website button */}
+          <div className="pt-4 border-t border-neutral-800/80 text-center">
             <button
               onClick={() => navigateTo("home")}
-              className="text-xs text-gray-400 hover:text-h2t-gold transition font-bold uppercase tracking-wider"
+              className="text-[11px] font-bold uppercase text-neutral-400 hover:text-white transition tracking-widest"
             >
-              ← RETURN TO H2T STOREFRONT
+              ← QUAY LẠI TRANG MUA SẮM
             </button>
           </div>
         </div>
@@ -287,10 +276,10 @@ export default function AdminDashboard() {
     );
   }
 
-  // IF ADMIN: Render Full Dashboard with Stitch Admin Sidebar & Content
+  // IF ADMIN LOGGED IN: Render Full Luxury Admin Dashboard
   return (
-    <div className="flex min-h-screen bg-[#F9F9FB] text-h2t-dark font-sans">
-      {/* Left Sidebar Menu matching Stitch layout */}
+    <div className="min-h-screen bg-[#F8F9FB] text-neutral-900 flex font-sans selection:bg-black selection:text-white">
+      {/* 1. Left Navigation Sidebar */}
       <AdminSidebar
         adminTab={adminTab}
         setAdminTab={setAdminTab}
@@ -298,64 +287,105 @@ export default function AdminDashboard() {
         handleLogout={logoutUser}
       />
 
-      {/* Main Content Area */}
+      {/* 2. Right Main Workspace */}
       <div className="flex-1 flex flex-col min-w-0">
+        
         {/* Top Header */}
-        <AdminHeader navigateTo={navigateTo} />
+        <AdminHeader
+          adminTab={adminTab}
+          navigateTo={navigateTo}
+          setIsAddModalOpen={setIsAddModalOpen}
+        />
 
-        <main className="p-6 md:p-10 space-y-8 overflow-y-auto">
+        {/* Workspace Body */}
+        <main className="flex-1 p-6 md:p-8 space-y-8 overflow-y-auto">
           
-          {/* Main Section Title */}
-          <div>
-            <h2 className="text-3xl font-black uppercase tracking-tight text-black">
-              DASHBOARD
-            </h2>
-          </div>
-
-          {/* KPI Stat Cards (4 Cards matching Stitch Wireframe) */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+          {/* Top 4 Luxury KPI Stat Cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+            
             {/* Card 1: Revenue */}
-            <div className="bg-white p-6 border border-gray-200 space-y-2">
-              <span className="text-[10px] font-extrabold uppercase tracking-widest text-gray-400 block">
-                TOTAL REVENUE
-              </span>
-              <div className="text-2xl font-black text-black tracking-tight">
-                125,500,000đ
+            <div className="bg-white p-6 rounded-3xl border border-neutral-200/80 shadow-md hover:shadow-xl transition space-y-3 flex flex-col justify-between">
+              <div className="flex justify-between items-center">
+                <span className="text-[10px] font-black uppercase tracking-[0.25em] text-neutral-400">
+                  TOTAL REVENUE
+                </span>
+                <div className="w-10 h-10 rounded-2xl bg-amber-50 text-amber-700 flex items-center justify-center">
+                  <TrendingUp size={18} />
+                </div>
+              </div>
+              <div>
+                <div className="text-2xl font-black font-mono text-neutral-950 tracking-tight">
+                  {formatVND(100600000)}
+                </div>
+                <span className="text-[11px] font-bold text-emerald-600 flex items-center gap-1 mt-0.5">
+                  ↑ +24.8% so với tháng trước
+                </span>
               </div>
             </div>
 
             {/* Card 2: Orders */}
-            <div className="bg-white p-6 border border-gray-200 space-y-2">
-              <span className="text-[10px] font-extrabold uppercase tracking-widest text-gray-400 block">
-                TOTAL ORDERS
-              </span>
-              <div className="text-2xl font-black text-black tracking-tight">
-                324
+            <div className="bg-white p-6 rounded-3xl border border-neutral-200/80 shadow-md hover:shadow-xl transition space-y-3 flex flex-col justify-between">
+              <div className="flex justify-between items-center">
+                <span className="text-[10px] font-black uppercase tracking-[0.25em] text-neutral-400">
+                  TOTAL ORDERS
+                </span>
+                <div className="w-10 h-10 rounded-2xl bg-blue-50 text-blue-700 flex items-center justify-center">
+                  <ShoppingBag size={18} />
+                </div>
+              </div>
+              <div>
+                <div className="text-2xl font-black font-mono text-neutral-950 tracking-tight">
+                  {orders.length + 48}
+                </div>
+                <span className="text-[11px] font-bold text-blue-600 flex items-center gap-1 mt-0.5">
+                  ✓ 94% giao thành công
+                </span>
               </div>
             </div>
 
             {/* Card 3: Products */}
-            <div className="bg-white p-6 border border-gray-200 space-y-2">
-              <span className="text-[10px] font-extrabold uppercase tracking-widest text-gray-400 block">
-                TOTAL PRODUCTS
-              </span>
-              <div className="text-2xl font-black text-black tracking-tight">
-                128
+            <div className="bg-white p-6 rounded-3xl border border-neutral-200/80 shadow-md hover:shadow-xl transition space-y-3 flex flex-col justify-between">
+              <div className="flex justify-between items-center">
+                <span className="text-[10px] font-black uppercase tracking-[0.25em] text-neutral-400">
+                  INVENTORY
+                </span>
+                <div className="w-10 h-10 rounded-2xl bg-neutral-100 text-neutral-800 flex items-center justify-center">
+                  <Package size={18} />
+                </div>
+              </div>
+              <div>
+                <div className="text-2xl font-black font-mono text-neutral-950 tracking-tight">
+                  {productList.length}
+                </div>
+                <span className="text-[11px] font-bold text-neutral-500 flex items-center gap-1 mt-0.5">
+                  ✦ 100% Sẵn sàng mở bán
+                </span>
               </div>
             </div>
 
             {/* Card 4: Customers */}
-            <div className="bg-white p-6 border border-gray-200 space-y-2">
-              <span className="text-[10px] font-extrabold uppercase tracking-widest text-gray-400 block">
-                TOTAL CUSTOMERS
-              </span>
-              <div className="text-2xl font-black text-black tracking-tight">
-                1,245
+            <div className="bg-white p-6 rounded-3xl border border-neutral-200/80 shadow-md hover:shadow-xl transition space-y-3 flex flex-col justify-between">
+              <div className="flex justify-between items-center">
+                <span className="text-[10px] font-black uppercase tracking-[0.25em] text-neutral-400">
+                  VIP CLIENTS
+                </span>
+                <div className="w-10 h-10 rounded-2xl bg-amber-50 text-amber-900 flex items-center justify-center">
+                  <Users size={18} />
+                </div>
+              </div>
+              <div>
+                <div className="text-2xl font-black font-mono text-neutral-950 tracking-tight">
+                  1,245
+                </div>
+                <span className="text-[11px] font-bold text-amber-700 flex items-center gap-1 mt-0.5">
+                  ★ Hạng Platinum & Gold
+                </span>
               </div>
             </div>
+
           </div>
 
-          {/* Tab Content Render */}
+          {/* Active Tab Content Render */}
           {adminTab === "ANALYTICS" && <AnalyticsTab />}
 
           {adminTab === "PRODUCTS" && (
@@ -365,6 +395,7 @@ export default function AdminDashboard() {
               setSearchTerm={setSearchTerm}
               setIsAddModalOpen={setIsAddModalOpen}
               handleDeleteProduct={handleDeleteProduct}
+              resetProducts={resetProducts}
               formatVND={formatVND}
             />
           )}
@@ -377,6 +408,8 @@ export default function AdminDashboard() {
             />
           )}
 
+          {adminTab === "REVIEWS" && <ReviewsModerationTab />}
+
           {adminTab === "CUSTOMERS" && (
             <CustomersTab customers={customers} formatVND={formatVND} />
           )}
@@ -384,13 +417,15 @@ export default function AdminDashboard() {
           {(adminTab === "CATEGORIES" ||
             adminTab === "REPORTS" ||
             adminTab === "SETTINGS") && (
-            <div className="bg-white p-12 border border-h2t-border text-center space-y-4">
-              <h3 className="text-lg font-black uppercase tracking-wider text-h2t-dark">
-                MODULE {adminTab} DANG DUOC CAP NHAT
+            <div className="bg-white p-14 rounded-3xl border border-neutral-200/80 shadow-md text-center space-y-4 max-w-xl mx-auto">
+              <div className="w-12 h-12 rounded-2xl bg-amber-50 text-amber-700 flex items-center justify-center mx-auto">
+                <BarChart3 size={24} />
+              </div>
+              <h3 className="text-base font-black uppercase tracking-wider text-neutral-950">
+                MODULE {adminTab} SẴN SÀNG KẾT NỐI
               </h3>
-              <p className="text-xs text-h2t-gray max-w-md mx-auto">
-                Hệ thống đang sẵn sàng kết nối với dữ liệu backend thực tế cho
-                phân mục {adminTab}.
+              <p className="text-xs text-neutral-500 max-w-md mx-auto leading-relaxed">
+                Hệ thống backend đã được thiết lập kiến trúc đồng bộ sẵn sàng cho phân mục {adminTab}.
               </p>
             </div>
           )}
@@ -413,6 +448,63 @@ export default function AdminDashboard() {
           newProductImage={newProductImage}
           setNewProductImage={setNewProductImage}
         />
+      )}
+
+      {/* Delete Product Confirmation Modal */}
+      {productToDelete && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-fadeIn">
+          <div className="relative bg-white w-full max-w-md p-7 rounded-3xl shadow-2xl border border-neutral-200 space-y-5 text-neutral-950">
+            <div className="flex justify-between items-center border-b border-neutral-100 pb-3">
+              <h3 className="text-sm font-black uppercase tracking-wider text-red-600 flex items-center gap-2">
+                <Trash2 size={18} /> XÁC NHẬN XÓA SẢN PHẨM
+              </h3>
+              <button
+                onClick={() => setProductToDelete(null)}
+                className="p-1.5 text-neutral-400 hover:text-black rounded-full hover:bg-neutral-100 transition"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="flex items-center space-x-4 bg-neutral-50 p-4 rounded-2xl border border-neutral-200">
+              <img
+                src={productToDelete.image}
+                alt={productToDelete.name}
+                className="w-14 h-16 object-cover rounded-xl border border-neutral-300 shrink-0 bg-white"
+              />
+              <div className="space-y-1">
+                <h4 className="text-xs font-bold text-neutral-950 uppercase line-clamp-2">
+                  {productToDelete.name}
+                </h4>
+                <p className="text-[10px] text-neutral-400 font-mono">
+                  SKU: {productToDelete.id}
+                </p>
+                <p className="text-xs font-black text-amber-900 font-mono">
+                  {formatVND(productToDelete.price)}
+                </p>
+              </div>
+            </div>
+
+            <p className="text-xs text-neutral-600 leading-relaxed">
+              Bạn có chắc chắn muốn xóa sản phẩm này? Sau khi xóa, sản phẩm sẽ lập tức biến mất khỏi danh mục của cửa hàng.
+            </p>
+
+            <div className="flex justify-end gap-3 pt-2 border-t border-neutral-100">
+              <button
+                onClick={() => setProductToDelete(null)}
+                className="px-5 py-2.5 rounded-xl text-xs font-bold uppercase border border-neutral-300 text-neutral-700 hover:bg-neutral-100 transition tracking-wider"
+              >
+                HỦY BỎ
+              </button>
+              <button
+                onClick={confirmDeleteProduct}
+                className="px-5 py-2.5 rounded-xl text-xs font-bold uppercase bg-red-600 text-white hover:bg-red-700 transition tracking-wider flex items-center gap-1.5 shadow-md"
+              >
+                <Trash2 size={14} /> XÁC NHẬN XÓA
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

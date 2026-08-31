@@ -30,6 +30,38 @@ export default function ProductQuickView() {
     setQuickViewProduct(null);
   };
 
+  const discountPercent = product.originalPrice
+    ? Math.round(
+        ((product.originalPrice - product.price) / product.originalPrice) * 100,
+      )
+    : null;
+
+  const getBadgeInfo = () => {
+    if (!product.tag) return null;
+    const tagUpper = product.tag.toUpperCase();
+    if (tagUpper === "MALL" || tagUpper === "EDITORIAL CHOICE") {
+      return { label: "Mall", isMall: true };
+    }
+    if (
+      tagUpper === "BEST SELLER" ||
+      tagUpper === "YÊU THÍCH+" ||
+      tagUpper === "YEU THICH+"
+    ) {
+      return { label: "Yêu thích+", isMall: false };
+    }
+    if (
+      tagUpper === "NEW ARRIVAL" ||
+      tagUpper === "HOT" ||
+      tagUpper === "LIMITED" ||
+      tagUpper === "CLASSIC"
+    ) {
+      return { label: "Yêu thích+", isMall: false };
+    }
+    return { label: product.tag, isMall: false };
+  };
+
+  const badgeInfo = getBadgeInfo();
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 font-sans text-black">
       {/* Fade Overlay Backdrop */}
@@ -55,21 +87,49 @@ export default function ProductQuickView() {
             alt={product.name}
             className="w-full h-full object-cover object-center"
           />
+
+          {/* Chỉ hiện mác khi sản phẩm ĐƯỢC GIẢM GIÁ */}
+          {discountPercent ? (
+            <>
+              {/* Top-Left Ribbon: Mác SALE đỏ rực rỡ nổi bật gập mép 3D */}
+              <div className="absolute top-3 -left-1 z-10 select-none pointer-events-none filter drop-shadow-sm">
+                <div className="relative inline-flex items-center text-white text-xs font-black px-2.5 py-1 rounded-r-[4px] shadow-md tracking-wider leading-none bg-gradient-to-r from-[#d0011b] via-[#e01a24] to-[#f53d2d]">
+                  <span className="drop-shadow-[0_1px_1px_rgba(0,0,0,0.5)]">
+                    SALE
+                  </span>
+                  <span className="absolute -bottom-[4px] left-0 w-0 h-0 border-t-[4px] border-l-[4px] border-l-transparent border-t-[#6b020d]" />
+                </div>
+              </div>
+
+              {/* Top-Right Yellow Discount Badge */}
+              <div className="absolute top-0 right-0 z-10 select-none pointer-events-none filter drop-shadow-sm">
+                <div className="bg-gradient-to-b from-[#ffd839] via-[#ffe14c] to-[#ffcd20] px-2.5 pt-1 pb-1.5 rounded-bl-[6px] flex items-center gap-1 shadow-md border-b-2 border-l border-[#e6ad0e]">
+                  <span className="text-[#d0011b] flex items-center justify-center">
+                    <svg
+                      className="w-4 h-4 fill-[#d0011b] filter drop-shadow-[0_1px_1px_rgba(255,255,255,0.4)]"
+                      viewBox="0 0 24 24"
+                    >
+                      <path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10 10-4.5 10-10S17.5 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm.5-13H11v6l5.2 3.2.8-1.3-4.5-2.7V7z" />
+                      <path d="M4.5 3.5L2 6l1.4 1.4L6 4.9 4.5 3.5zm15 0L18 4.9l2.6 2.5L22 6l-2.5-2.5z" />
+                    </svg>
+                  </span>
+                  <span className="text-[#d0011b] text-xs sm:text-[13px] font-black tracking-tight leading-none drop-shadow-[0_1px_1px_rgba(255,255,255,0.6)]">
+                    -{discountPercent}%
+                  </span>
+                </div>
+              </div>
+            </>
+          ) : null}
         </div>
 
         {/* Right: Product Details */}
         <div className="p-6 md:p-8 flex flex-col justify-between">
           <div>
-            {/* Tag & Category */}
+            {/* Category */}
             <div className="flex items-center space-x-2 mb-2">
               <span className="text-[10px] font-bold tracking-[0.2em] uppercase text-neutral-400">
                 {product.category}
               </span>
-              {product.tag && (
-                <span className="bg-black text-white text-[9px] font-bold tracking-[0.2em] uppercase px-2 py-0.5">
-                  {product.tag}
-                </span>
-              )}
             </div>
 
             {/* Title */}

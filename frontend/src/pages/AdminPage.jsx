@@ -19,10 +19,19 @@ import {
 } from "lucide-react";
 
 export default function AdminPage() {
-  const { PRODUCTS, formatVND, showToast, navigateTo, language } = useShop();
+  const {
+    PRODUCTS,
+    deleteProduct,
+    addProduct,
+    resetProducts,
+    formatVND,
+    showToast,
+    navigateTo,
+    language,
+  } = useShop();
 
   const [adminTab, setAdminTab] = useState("ANALYTICS"); // 'ANALYTICS' | 'PRODUCTS' | 'ORDERS' | 'CUSTOMERS'
-  const [productList, setProductList] = useState(PRODUCTS);
+  const productList = PRODUCTS;
   const [searchTerm, setSearchTerm] = useState("");
 
   // Add Product Modal
@@ -114,8 +123,7 @@ export default function AdminPage() {
     if (
       window.confirm("Bạn có chắc chắn muốn xóa sản phẩm này khỏi hệ thống?")
     ) {
-      setProductList((prev) => prev.filter((p) => p.id !== id));
-      showToast("ĐÃ XÓA SẢN PHẨM THÀNH CÔNG");
+      deleteProduct(id);
     }
   };
 
@@ -147,9 +155,8 @@ export default function AdminPage() {
       careInstructions: "Giặt nhẹ bằng tay hoặc giặt khô.",
     };
 
-    setProductList([createdProduct, ...productList]);
+    addProduct(createdProduct);
     setIsAddModalOpen(false);
-    showToast(`ĐÃ THÊM SẢN PHẨM MỚI: ${createdProduct.name}`);
     setNewProductName("");
     setNewProductPrice("");
     setNewProductImage("");

@@ -64,4 +64,20 @@
   .hover-gold-underline::after {
     background-color: #C9A227;
   }
+
+  /* Seamless Marquee Track Animations */
+  @keyframes marqueeContinuous {
+    0% { transform: translateX(0%); }
+    100% { transform: translateX(-50%); }
+  }
+
+  .animate-marquee-continuous {
+    display: flex;
+    width: max-content;
+    animation: marqueeContinuous 35s linear infinite;
+  }
+
+  .animate-marquee-continuous:hover {
+    animation-play-state: paused;
+  }
 }

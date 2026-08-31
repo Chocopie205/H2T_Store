@@ -23,8 +23,10 @@ import SizeGuidePage from "./pages/SizeGuidePage";
 import ContactUsPage from "./pages/ContactUsPage";
 import UserProfilePage from "./pages/UserProfilePage";
 
+import { Sparkles, CheckCircle2, X } from "lucide-react";
+
 function MainApp() {
-  const { currentPage, toastMessage } = useShop();
+  const { currentPage, toastMessage, setToastMessage } = useShop();
 
   const renderPage = () => {
     switch (currentPage) {
@@ -63,11 +65,30 @@ function MainApp() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col justify-between bg-h2t-surface text-h2t-dark overflow-x-hidden w-full max-w-full">
-      {/* Toast Notification Alert */}
+    <div className="min-h-screen flex flex-col justify-between bg-h2t-surface text-h2t-dark overflow-x-hidden w-full max-w-full relative">
+      {/* High-End Floating Luxury Toast Notification (Bottom-Right, Zero Header Obstruction) */}
       {toastMessage && (
-        <div className="fixed top-20 right-6 z-50 bg-[#111111] text-white px-5 py-3 shadow-2xl border border-h2t-gold text-xs font-bold uppercase tracking-widest animate-bounce max-w-[90vw]">
-          {toastMessage}
+        <div className="fixed bottom-6 right-6 z-[99999] max-w-md w-[calc(100vw-3rem)] sm:w-auto bg-neutral-950/95 backdrop-blur-xl text-white p-4 sm:p-5 rounded-2xl border border-amber-400/40 shadow-2xl flex items-center gap-3.5 transition-all duration-300 transform translate-y-0 animate-fadeIn">
+          <div className="w-9 h-9 rounded-xl bg-amber-400/20 text-amber-400 border border-amber-400/30 flex items-center justify-center shrink-0 shadow-inner">
+            <CheckCircle2 size={20} />
+          </div>
+          
+          <div className="flex-1 pr-2">
+            <span className="text-[9px] font-mono font-black uppercase tracking-[0.2em] text-amber-400 block mb-0.5">
+              H2T ATELIER NOTIFICATION
+            </span>
+            <p className="text-xs font-bold text-neutral-100 uppercase tracking-wider leading-snug">
+              {toastMessage}
+            </p>
+          </div>
+
+          <button
+            onClick={() => setToastMessage && setToastMessage(null)}
+            className="text-neutral-400 hover:text-white p-1.5 rounded-lg hover:bg-neutral-800 transition shrink-0"
+            title="Đóng thông báo"
+          >
+            <X size={16} />
+          </button>
         </div>
       )}
 

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useShop } from '../context/ShopContext';
-import { X, LogOut, ShoppingBag, Heart, ShieldCheck, ArrowRight } from 'lucide-react';
+import { X, LogOut, ShoppingBag, Heart, ShieldCheck, ArrowRight, Sparkles } from 'lucide-react';
 
 export default function AuthModal() {
   const {
@@ -37,13 +37,13 @@ export default function AuthModal() {
       alert('Vui lòng điền đầy đủ Email và Mật khẩu.');
       return;
     }
-    loginUser(email, password);
+    loginUser(email, password, fullName || email.split('@')[0]);
   };
 
   const handleRegisterSubmit = (e) => {
     e.preventDefault();
-    if (!fullName || !email || !password) {
-      alert('Vui lòng điền đầy đủ thông tin đăng ký.');
+    if (!email || !password || !fullName) {
+      alert('Vui lòng điền đầy đủ các trường thông tin.');
       return;
     }
     if (password !== confirmPassword) {
@@ -66,12 +66,12 @@ export default function AuthModal() {
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 font-sans text-black">
       {/* Backdrop */}
       <div
-        className="fixed inset-0 bg-black/70 backdrop-blur-sm transition-opacity animate-fadeIn"
+        className="fixed inset-0 bg-black/50 backdrop-blur-sm transition-opacity animate-fadeIn"
         onClick={() => setIsAuthOpen(false)}
       />
 
       {/* Modal Box */}
-      <div className="relative bg-white w-full max-w-md shadow-2xl z-10 border border-neutral-200 overflow-hidden animate-fadeIn rounded-none">
+      <div className="relative bg-white w-full max-w-sm shadow-2xl z-10 border border-neutral-100 overflow-hidden animate-fadeIn rounded-2xl">
         
         {/* Close Button */}
         <button
@@ -81,47 +81,56 @@ export default function AuthModal() {
           <X size={18} />
         </button>
 
-        {/* User Logged In State */}
+        {/* User Logged In State - Giao diện sáng, sang trọng & hiện đại */}
         {user ? (
           <div className="space-y-0">
-            {/* Top Dark Editorial Header */}
-            <div className="bg-black text-white p-6 pt-8 text-center space-y-3 relative border-b border-neutral-800">
+            {/* Top Light Luxury Header */}
+            <div className="bg-gradient-to-b from-[#FFFDF9] via-[#FAF7F2] to-white p-6 pt-7 text-center space-y-3 relative border-b border-neutral-100">
               {/* Initial Letter Avatar Badge */}
-              <div className="w-20 h-20 bg-white rounded-full p-1 mx-auto shadow-2xl border-2 border-white">
-                <div className="w-full h-full bg-black rounded-full flex items-center justify-center text-3xl font-black text-white tracking-tighter uppercase border border-neutral-700">
-                  {getInitial(user.name)}
+              <div className="relative inline-flex items-center justify-center mx-auto my-1">
+                <div className="w-20 h-20 bg-gradient-to-tr from-[#D4AF37] via-[#F3E5AB] to-[#AA7C11] p-[3px] rounded-full shadow-md flex items-center justify-center shrink-0">
+                  <div className="w-full h-full bg-white rounded-full flex items-center justify-center text-3xl font-black text-neutral-900 tracking-tight uppercase shadow-inner select-none">
+                    {getInitial(user.name)}
+                  </div>
+                </div>
+                <div className="absolute bottom-0 right-0 w-6 h-6 bg-amber-500 text-white rounded-full flex items-center justify-center shadow-md border-2 border-white">
+                  <Sparkles size={12} className="text-white" />
                 </div>
               </div>
 
-              <div>
-                <span className="text-[9px] font-black tracking-[0.3em] uppercase bg-white/10 text-white px-3 py-1 border border-white/20 inline-block mb-1">
-                  {user.role === 'ADMIN' ? '★ QUẢN TRỊ VIÊN H2T' : 'THÀNH VIÊN PLATINUM VIP'}
-                </span>
-                <h3 className="text-xl font-black uppercase tracking-wider text-white">
+              <div className="space-y-1">
+                <div>
+                  <span className="text-[10px] font-extrabold tracking-widest uppercase bg-neutral-100 text-neutral-800 border border-neutral-200 px-3 py-0.5 rounded-full inline-block shadow-2xs">
+                    {user.role === 'ADMIN' ? (language === 'vi' ? '★ QUẢN TRỊ VIÊN H2T' : '★ H2T ADMIN') : (language === 'vi' ? 'THÀNH VIÊN' : 'MEMBER')}
+                  </span>
+                </div>
+                <h3 className="text-xl font-black uppercase tracking-wide text-neutral-900 pt-0.5">
                   {user.name}
                 </h3>
-                <p className="text-xs text-neutral-400 font-mono tracking-widest">{user.email}</p>
+                <p className="text-xs text-neutral-500 font-medium">{user.email}</p>
               </div>
             </div>
 
             {/* Middle Stats & Actions */}
-            <div className="p-6 space-y-4 bg-white">
+            <div className="p-5 space-y-4 bg-white">
               <div className="grid grid-cols-2 gap-3">
                 <button
                   onClick={() => {
                     setIsAuthOpen(false);
                     navigateTo('wishlist');
                   }}
-                  className="bg-[#FAFAFA] p-3.5 border border-neutral-200 flex items-center gap-3 hover:border-black transition group"
+                  className="bg-[#FFF8F8] hover:bg-[#FDECEC] p-3.5 rounded-xl border border-red-100 flex items-center gap-3 transition-all duration-200 group shadow-2xs hover:shadow-xs"
                 >
-                  <div className="p-2 bg-black text-white rounded-none group-hover:scale-105 transition">
-                    <Heart size={16} className="text-red-500 fill-red-500" />
+                  <div className="w-10 h-10 bg-white rounded-lg flex items-center justify-center text-red-500 shadow-2xs group-hover:scale-105 transition-transform">
+                    <Heart size={18} className="fill-red-500 text-red-500" />
                   </div>
                   <div className="text-left">
-                    <span className="text-[9px] font-extrabold text-neutral-400 uppercase tracking-widest block">
+                    <span className="text-[10px] font-bold text-neutral-400 uppercase tracking-wider block">
                       {language === 'vi' ? 'YÊU THÍCH' : 'WISHLIST'}
                     </span>
-                    <span className="text-xs font-black text-black">{wishlist.length} {language === 'vi' ? 'MÓN' : 'ITEMS'}</span>
+                    <span className="text-sm font-black text-neutral-900">
+                      {wishlist.length} {language === 'vi' ? 'món' : 'items'}
+                    </span>
                   </div>
                 </button>
 
@@ -130,30 +139,33 @@ export default function AuthModal() {
                     setIsAuthOpen(false);
                     navigateTo('profile');
                   }}
-                  className="bg-[#FAFAFA] p-3.5 border border-neutral-200 flex items-center gap-3 hover:border-black transition group"
+                  className="bg-[#F8F9FB] hover:bg-[#EEF2F6] p-3.5 rounded-xl border border-neutral-200/60 flex items-center gap-3 transition-all duration-200 group shadow-2xs hover:shadow-xs"
                 >
-                  <div className="p-2 bg-black text-white rounded-none group-hover:scale-105 transition">
-                    <ShoppingBag size={16} />
+                  <div className="w-10 h-10 bg-white rounded-lg flex items-center justify-center text-neutral-800 shadow-2xs group-hover:scale-105 transition-transform">
+                    <ShoppingBag size={18} />
                   </div>
                   <div className="text-left">
-                    <span className="text-[9px] font-extrabold text-neutral-400 uppercase tracking-widest block">
+                    <span className="text-[10px] font-bold text-neutral-400 uppercase tracking-wider block">
                       {language === 'vi' ? 'GIỎ HÀNG' : 'BAG'}
                     </span>
-                    <span className="text-xs font-black text-black">{cart.length} {language === 'vi' ? 'MÓN' : 'ITEMS'}</span>
+                    <span className="text-sm font-black text-neutral-900">
+                      {cart.length} {language === 'vi' ? 'món' : 'items'}
+                    </span>
                   </div>
                 </button>
               </div>
 
               {/* Action Buttons */}
-              <div className="space-y-2.5 pt-2">
+              <div className="space-y-2.5 pt-1">
                 <button
                   onClick={() => {
                     setIsAuthOpen(false);
                     navigateTo('profile');
                   }}
-                  className="w-full bg-black text-white py-3.5 text-xs font-black uppercase tracking-[0.2em] hover:bg-neutral-800 transition-all duration-300 flex items-center justify-center gap-2 shadow-md"
+                  className="w-full bg-[#111111] hover:bg-black text-white py-3.5 rounded-xl text-xs font-black uppercase tracking-[0.15em] hover:shadow-md transition-all duration-300 flex items-center justify-center gap-2"
                 >
-                  {language === 'vi' ? 'XEM TRANG CÁ NHÂN FULL' : 'VIEW PROFILE'} <ArrowRight size={14} />
+                  <span>{language === 'vi' ? 'XEM TRANG CÁ NHÂN' : 'VIEW PROFILE'}</span>
+                  <ArrowRight size={15} />
                 </button>
 
                 {isAdmin && (
@@ -162,17 +174,19 @@ export default function AuthModal() {
                       setIsAuthOpen(false);
                       navigateTo('admin');
                     }}
-                    className="w-full border-2 border-black text-black py-3 text-xs font-black uppercase tracking-[0.2em] hover:bg-black hover:text-white transition-all duration-300 flex items-center justify-center gap-2"
+                    className="w-full bg-amber-50 hover:bg-amber-100 text-amber-950 border border-amber-300/80 py-3 rounded-xl text-xs font-black uppercase tracking-[0.15em] transition-all flex items-center justify-center gap-2 shadow-2xs"
                   >
-                    <ShieldCheck size={16} /> {language === 'vi' ? 'VÀO ADMIN DASHBOARD' : 'ADMIN DASHBOARD'}
+                    <ShieldCheck size={16} className="text-amber-700" />
+                    <span>{language === 'vi' ? 'VÀO ADMIN DASHBOARD' : 'ADMIN DASHBOARD'}</span>
                   </button>
                 )}
 
                 <button
                   onClick={handleLogout}
-                  className="w-full border border-red-200 text-red-600 py-3 text-xs font-extrabold uppercase tracking-[0.2em] hover:bg-red-600 hover:text-white transition-all duration-300 flex items-center justify-center gap-2"
+                  className="w-full bg-neutral-50 hover:bg-red-50 text-neutral-600 hover:text-red-600 border border-neutral-200 hover:border-red-200 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider transition-all duration-300 flex items-center justify-center gap-2"
                 >
-                  <LogOut size={16} /> {language === 'vi' ? 'ĐĂNG XUẤT' : 'LOGOUT'}
+                  <LogOut size={15} />
+                  <span>{language === 'vi' ? 'ĐĂNG XUẤT' : 'LOGOUT'}</span>
                 </button>
               </div>
             </div>
