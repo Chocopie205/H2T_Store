@@ -1,4 +1,5 @@
 {
+<<<<<<< HEAD
   "name": "h2tstore",
   "version": "1.0.0",
   "description": "H2T LifeWear 2026 E-Commerce System",
@@ -15,5 +16,14 @@
   },
   "devDependencies": {
     "concurrently": "^9.1.2"
+=======
+  "name": "h2t-store",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "start": "npm --prefix frontend start",
+    "build": "npm --prefix frontend run build",
+    "test": "npm --prefix frontend run test"
+>>>>>>> c6d6ec107404b3e37dfee78f48da1472539c70a3
   }
 }
