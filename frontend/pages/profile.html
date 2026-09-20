@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="vi" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Hồ Sơ Cá Nhân & Hội Viên | H2T LifeWear 2026</title>
+  <meta name="description" content="Quản lý thông tin tài khoản cá nhân, sổ địa chỉ nhận hàng và cấp bậc thành viên tại H2T Store.">
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;1,400&family=Inter:wght@200;300;400;500;600;700&display=swap" rel="stylesheet">
+
+  <!-- Main Compiled Stylesheet -->
+  <link rel="stylesheet" href="../css/output.css?v=2.5">
+
+  <!-- Immediate Authentication Guard (Prevents lingering profile flash when logged out) -->
+  <script>
+    (function() {
+      try {
+        var u = localStorage.getItem('h2t_current_user');
+        var t = localStorage.getItem('h2t_auth_token');
+        var hasUser = u && u !== 'null' && u !== '{}' && u !== 'undefined';
+        if (!hasUser && !t) {
+          window.location.replace('./login.html?redirect=profile.html');
+        }
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body class="bg-[#FAFAF9] text-ink font-sans antialiased min-h-screen flex flex-col">
+
+  <!-- 1. Header Navigation -->
+  <div id="header-root"></div>
+
+  <!-- 2. Main Profile Content -->
+  <main class="flex-grow pt-24 sm:pt-28 pb-16">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
+      
+      <!-- Page Title & Breadcrumb -->
+      <div class="mb-8 border-b border-stone-200 pb-5 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div>
+          <span id="profile-badge-subtitle" class="text-[10px] font-mono uppercase tracking-widest text-stone-500 block mb-1">Tài Khoản Khách Hàng</span>
+          <h1 id="profile-main-title" class="font-editorial text-3xl sm:text-4xl font-light italic text-ink">Hồ Sơ Cá Nhân & Đặc Quyền Hội Viên</h1>
+        </div>
+        <div class="flex items-center gap-3">
+          <a id="btn-profile-orders" href="./orders.html" class="px-4 py-2 rounded-full border border-stone-300 text-xs font-semibold text-ink hover:bg-stone-50 transition">
+            Lịch Sử Đơn Hàng &rarr;
+          </a>
+          <button type="button" id="btn-profile-logout" onclick="window.handleProfileLogout && window.handleProfileLogout(event)" class="px-4 py-2 rounded-full bg-stone-100 hover:bg-rose-50 text-rose-700 text-xs font-semibold transition cursor-pointer">
+            Đăng Xuất
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        
+        <!-- Left Col: Member Card & Quick Stats -->
+        <div class="space-y-6">
+          
+          <!-- Membership Tier Card -->
+          <div class="bg-gradient-to-br from-ink to-neutral-800 text-white rounded-3xl p-6 sm:p-7 shadow-lg relative overflow-hidden">
+            <div class="absolute -right-8 -bottom-8 w-36 h-36 bg-amber-400/10 rounded-full blur-2xl pointer-events-none"></div>
+            
+            <div class="flex items-center gap-4 mb-6">
+              <div class="relative group cursor-pointer" id="btn-trigger-change-avatar" onclick="window.openAvatarModal && window.openAvatarModal(event)" title="Nhấn để đổi ảnh đại diện">
+                <img id="profile-avatar" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%239ca3af'%3E%3Cpath fill-rule='evenodd' d='M18.685 19.097A9.723 9.723 0 0021.75 12c0-5.385-4.365-9.75-9.75-9.75S2.25 6.615 2.25 12a9.723 9.723 0 003.065 7.097A9.716 9.716 0 0012 21.75a9.716 9.716 0 006.685-2.653zm-12.54-1.285A7.486 7.486 0 0112 15a7.486 7.486 0 015.855 2.812A8.224 8.224 0 0112 20.25a8.224 8.224 0 01-5.855-2.438zM15.75 9a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0z' clip-rule='evenodd'/%3E%3C/svg%3E" alt="Avatar" class="w-16 h-16 rounded-full object-cover border-2 border-amber-300/90 shadow-md group-hover:brightness-90 transition bg-stone-700" />
+                <div class="absolute inset-0 rounded-full bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white">
+                  <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6.827 6.175A2.31 2.31 0 015.186 7.23c-.38.054-.757.112-1.134.175C2.999 7.58 2.25 8.507 2.25 9.574V18a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18V9.574c0-1.067-.75-1.994-1.802-2.169a47.865 47.865 0 00-1.134-.175 2.31 2.31 0 01-1.64-1.055l-.822-1.316a2.192 2.192 0 00-1.736-1.039 48.774 48.774 0 00-5.232 0 2.192 2.192 0 00-1.736 1.039l-.821 1.316z"/><path stroke-linecap="round" stroke-linejoin="round" d="M16.5 12.75a4.5 4.5 0 11-9 0 4.5 4.5 0 019 0zM18.75 10.5h.008v.008h-.008V10.5z"/></svg>
+                </div>
+                <span class="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-amber-400 text-ink flex items-center justify-center shadow-xs border-2 border-neutral-900">
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0115.75 21H5.25A2.25 2.25 0 013 18.75V8.25A2.25 2.25 0 015.25 6H10"/></svg>
+                </span>
+              </div>
+              <div class="min-w-0">
+                <h3 id="profile-name-display" class="text-base font-bold truncate text-white !text-white">Khách Hàng H2T</h3>
+                <p id="profile-email-display" class="text-xs text-stone-300 truncate">customer@h2tstore.vn</p>
+                <div class="flex items-center gap-2 mt-1.5 flex-wrap">
+                  <span id="profile-tier-name" class="inline-block px-2.5 py-0.5 rounded-full bg-amber-400/20 text-amber-300 text-[10px] font-bold border border-amber-300/30">
+                    🌱 Thành Viên Mới
+                  </span>
+                  <button type="button" id="btn-change-avatar-text" onclick="window.openAvatarModal && window.openAvatarModal(event)" class="text-[11px] text-amber-300/90 hover:text-amber-200 underline cursor-pointer flex items-center gap-1 font-medium">
+                    Đổi ảnh
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div class="space-y-3 pt-4 border-t border-neutral-700/80">
+              <div class="flex items-center justify-between text-xs">
+                <span class="text-stone-300">Điểm tích lũy:</span>
+                <span id="profile-loyalty-points" class="font-bold text-amber-300 text-sm">0 điểm</span>
+              </div>
+              <div class="flex items-center justify-between text-xs">
+                <span class="text-stone-300">Đặc quyền:</span>
+                <span id="profile-tier-discount" class="font-medium text-white">Tích điểm 1% mỗi đơn hàng</span>
+              </div>
+              
+              <!-- Progress Bar -->
+              <div class="pt-1">
+                <div class="w-full h-1.5 bg-neutral-700 rounded-full overflow-hidden">
+                  <div id="profile-tier-progress" class="h-full bg-gradient-to-r from-amber-400 to-amber-300 rounded-full" style="width: 0%;"></div>
+                </div>
+                <div class="flex justify-between text-[10px] text-stone-400 mt-1">
+                  <span>Hạng hiện tại</span>
+                  <span id="profile-tier-next-text">Lên hạng Bạc: còn 1.000.000₫</span>
+                </div>
+              </div>
+            </div>
+
+          </div>
+
+          <!-- Single Delivery Address Card -->
+          <div class="bg-white rounded-3xl p-5 sm:p-6 border border-stone-200 shadow-xs">
+            <div class="flex items-center justify-between pb-3.5 border-b border-stone-100 mb-4">
+              <div class="flex items-center gap-2.5">
+                <div class="w-8 h-8 rounded-xl bg-stone-100 flex items-center justify-center text-ink shrink-0">
+                  <svg class="w-4 h-4 text-ink" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 10.5a3 3 0 11-6 0 3 3 0 016 0z"/>
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1115 0z"/>
+                  </svg>
+                </div>
+                <div>
+                  <h3 class="text-xs sm:text-sm font-bold text-ink uppercase tracking-wider">Địa Chỉ Giao Hàng</h3>
+                  <p class="text-[11px] text-stone-400 font-light">Địa chỉ nhận hàng duy nhất của bạn</p>
+                </div>
+              </div>
+            </div>
+
+            <form id="form-profile-address" class="space-y-3.5">
+              <div>
+                <label for="profile-address-province" class="block text-[11px] font-semibold text-ink mb-1">Tỉnh / Thành phố</label>
+                <select id="profile-address-province" class="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 text-xs text-ink focus:outline-none focus:border-ink bg-stone-50/50 cursor-pointer">
+                  <option value="">-- Chọn Tỉnh / Thành phố --</option>
+                  <option value="Hà Nội">Hà Nội</option>
+                  <option value="Hồ Chí Minh">TP. Hồ Chí Minh</option>
+                  <option value="Đà Nẵng">Đà Nẵng</option>
+                  <option value="Hải Phòng">Hải Phòng</option>
+                  <option value="Cần Thơ">Cần Thơ</option>
+                  <option value="Bình Dương">Bình Dương</option>
+                  <option value="Đồng Nai">Đồng Nai</option>
+                  <option value="Quảng Ninh">Quảng Ninh</option>
+                  <option value="Khác">Tỉnh / Thành khác</option>
+                </select>
+              </div>
+
+              <div>
+                <label for="profile-address-district" class="block text-[11px] font-semibold text-ink mb-1">Quận / Huyện</label>
+                <input type="text" id="profile-address-district" placeholder="Ví dụ: Cầu Giấy, Hoàn Kiếm..." class="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 text-xs text-ink focus:outline-none focus:border-ink" />
+              </div>
+
+              <div>
+                <label for="profile-address-ward" class="block text-[11px] font-semibold text-ink mb-1">Phường / Xã</label>
+                <input type="text" id="profile-address-ward" placeholder="Ví dụ: Hàng Bài, Dịch Vọng..." class="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 text-xs text-ink focus:outline-none focus:border-ink" />
+              </div>
+
+              <div>
+                <label for="profile-address-detail" class="block text-[11px] font-semibold text-ink mb-1">Địa chỉ cụ thể (Số nhà, tên ngõ, đường)</label>
+                <input type="text" id="profile-address-detail" placeholder="Ví dụ: Số 48 Phố Huế..." class="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 text-xs text-ink focus:outline-none focus:border-ink" />
+              </div>
+
+              <div class="pt-1.5">
+                <button type="submit" id="btn-save-profile-address" class="w-full py-2.5 rounded-full bg-ink hover:bg-neutral-800 text-white text-xs font-semibold transition cursor-pointer shadow-xs">
+                  Lưu Địa Chỉ Giao Hàng
+                </button>
+              </div>
+            </form>
+          </div>
+
+        </div>
+
+        <!-- Right Col: Forms (Edit Profile & Change Password) -->
+        <div class="lg:col-span-2 space-y-6">
+          
+          <!-- Edit Personal Info Form -->
+          <div class="bg-white rounded-3xl p-6 sm:p-8 border border-stone-200 shadow-xs">
+            <h3 class="text-base font-bold text-ink mb-1">Thông Tin Cá Nhân</h3>
+            <p class="text-xs text-stone-500 font-light mb-6">Cập nhật họ tên và thông tin liên lạc để đơn hàng được giao chính xác.</p>
+
+            <form id="form-edit-profile" class="space-y-4">
+              <div>
+                <label for="input-profile-name" class="block text-xs font-semibold text-ink mb-1.5">Họ và tên *</label>
+                <input type="text" id="input-profile-name" required class="w-full px-4 py-2.5 rounded-xl border border-stone-200 text-xs text-ink focus:outline-none focus:border-ink" />
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label for="input-profile-email" class="block text-xs font-semibold text-ink mb-1.5">Địa chỉ Email</label>
+                  <input type="email" id="input-profile-email" disabled class="w-full px-4 py-2.5 rounded-xl border border-stone-200 bg-stone-50 text-xs text-stone-500 cursor-not-allowed" />
+                </div>
+                <div>
+                  <label for="input-profile-phone" class="block text-xs font-semibold text-ink mb-1.5">Số điện thoại *</label>
+                  <input type="tel" id="input-profile-phone" required class="w-full px-4 py-2.5 rounded-xl border border-stone-200 text-xs text-ink focus:outline-none focus:border-ink" />
+                </div>
+              </div>
+              <div class="pt-2">
+                <button type="submit" class="px-6 py-2.5 rounded-full bg-ink hover:bg-neutral-800 text-white text-xs font-semibold transition cursor-pointer shadow-xs">
+                  Lưu Thay Đổi
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <!-- My Vouchers Section -->
+          <div class="bg-white rounded-3xl p-6 sm:p-8 border border-stone-200 shadow-xs">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-stone-100 mb-6">
+              <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-2xl bg-amber-50 border border-amber-200/80 flex items-center justify-center text-xl shrink-0 shadow-2xs">
+                  🎟️
+                </div>
+                <div>
+                  <h3 class="text-base font-bold text-ink flex items-center gap-2">
+                    <span>Kho Voucher & Mã Giảm Giá</span>
+                    <span id="profile-voucher-count" class="text-xs px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 font-mono font-semibold">3</span>
+                  </h3>
+                  <p class="text-xs text-stone-500 font-light mt-0.5">Các mã khuyến mãi đang sở hữu có thể dùng khi mua sắm và thanh toán.</p>
+                </div>
+              </div>
+
+              <!-- Form to add/redeem new coupon code (tam an UI vi moi voucher active da cong khai tu dong) -->
+              <form id="form-redeem-voucher" class="hidden items-center gap-2">
+                <input 
+                  type="text" 
+                  id="input-voucher-code" 
+                  placeholder="Nhập mã ưu đãi..." 
+                  class="px-3.5 py-2 rounded-xl border border-stone-200 text-xs text-ink uppercase font-mono tracking-wider focus:outline-none focus:border-ink w-36 sm:w-44 placeholder:normal-case placeholder:font-sans placeholder:text-stone-400" 
+                />
+                <button type="submit" class="px-4 py-2 rounded-xl bg-ink hover:bg-black text-white text-xs font-semibold transition cursor-pointer shrink-0 shadow-2xs">
+                  Lưu Mã
+                </button>
+              </form>
+            </div>
+
+            <!-- Vouchers Grid -->
+            <!-- Vouchers Grid -->
+            <div id="profile-vouchers-list" class="grid grid-cols-1 gap-4">
+              
+              <!-- Voucher 1: THANHVIENMOI -->
+              <div class="relative flex flex-col sm:flex-row items-stretch rounded-2xl border bg-[#FCFBF9] hover:bg-white border-stone-200/90 shadow-2xs hover:shadow-xs hover:border-amber-300 transition-all duration-200 overflow-hidden group">
+                <div class="w-full sm:w-32 p-4 flex sm:flex-col items-center justify-between sm:justify-center text-center shrink-0 border-b sm:border-b-0 sm:border-r border-dashed border-amber-200 bg-amber-500/10 text-amber-900 select-none">
+                  <span class="text-sm sm:text-base font-black uppercase tracking-tight leading-tight">GIẢM 20%</span>
+                  <span class="text-[10px] uppercase font-semibold text-amber-800 sm:mt-1.5 px-2 py-0.5 rounded-full bg-amber-200/80">Chào mừng</span>
+                </div>
+                <div class="flex-1 p-4 sm:p-5 flex flex-col justify-between min-w-0">
+                  <div>
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                      <h4 class="text-sm sm:text-base font-bold text-ink leading-snug">Ưu Đãi Chào Mừng Thành Viên Mới</h4>
+                      <span class="text-[10px] px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/80 font-semibold shrink-0">Có hiệu lực</span>
+                    </div>
+                    <p class="text-xs text-stone-500 font-light leading-relaxed">Giảm 20% cho đơn hàng đầu tiên tại H2T Store.</p>
+                    <div class="flex flex-wrap items-center gap-2 text-xs text-stone-400 mt-2 font-light">
+                      <span>HSD: <strong class="text-stone-600 font-medium">31/12/2026</strong></span>
+                      <span class="text-stone-300">•</span>
+                      <span class="text-stone-500">Áp dụng cho mọi giá trị đơn</span>
+                    </div>
+                  </div>
+                  <div class="flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 pt-3.5 mt-3.5 border-t border-dashed border-stone-200/90">
+                    <div class="flex items-center gap-2">
+                      <span class="text-xs text-stone-400 font-medium">Mã ưu đãi:</span>
+                      <span class="px-3 py-1.5 rounded-xl bg-amber-50 text-amber-950 border border-amber-200/90 font-mono font-black text-xs sm:text-sm tracking-widest select-all shadow-2xs">
+                        THANHVIENMOI
+                      </span>
+                    </div>
+                    <button type="button" class="btn-copy-voucher inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-ink hover:bg-black text-white text-xs font-semibold transition cursor-pointer shadow-xs active:scale-95 shrink-0" data-code="THANHVIENMOI">
+                      <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0013.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 01-.75.75H9a.75.75 0 01-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 01-2.25 2.25H6.75A2.25 2.25 0 014.5 19.5V6.257c0-1.108.806-2.057 1.907-2.185a48.208 48.208 0 011.927-.184"/></svg>
+                      <span>Sao chép mã</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Voucher 2: FREESHIP -->
+              <div class="relative flex flex-col sm:flex-row items-stretch rounded-2xl border bg-[#FCFBF9] hover:bg-white border-stone-200/90 shadow-2xs hover:shadow-xs hover:border-emerald-300 transition-all duration-200 overflow-hidden group">
+                <div class="w-full sm:w-32 p-4 flex sm:flex-col items-center justify-between sm:justify-center text-center shrink-0 border-b sm:border-b-0 sm:border-r border-dashed border-emerald-200 bg-emerald-500/10 text-emerald-900 select-none">
+                  <span class="text-sm sm:text-base font-black uppercase tracking-tight leading-tight">-30.000₫</span>
+                  <span class="text-[10px] uppercase font-semibold text-emerald-800 sm:mt-1.5 px-2 py-0.5 rounded-full bg-emerald-200/80">Free Ship</span>
+                </div>
+                <div class="flex-1 p-4 sm:p-5 flex flex-col justify-between min-w-0">
+                  <div>
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                      <h4 class="text-sm sm:text-base font-bold text-ink leading-snug">Miễn Phí Vận Chuyển Toàn Quốc</h4>
+                      <span class="text-[10px] px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/80 font-semibold shrink-0">Có hiệu lực</span>
+                    </div>
+                    <p class="text-xs text-stone-500 font-light leading-relaxed">Giảm 30.000₫ phí giao hàng tiêu chuẩn cho đơn từ 299k.</p>
+                    <div class="flex flex-wrap items-center gap-2 text-xs text-stone-400 mt-2 font-light">
+                      <span>HSD: <strong class="text-stone-600 font-medium">31/12/2026</strong></span>
+                      <span class="text-stone-300">•</span>
+                      <span class="text-stone-500">Đơn hàng từ 299.000₫</span>
+                    </div>
+                  </div>
+                  <div class="flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 pt-3.5 mt-3.5 border-t border-dashed border-stone-200/90">
+                    <div class="flex items-center gap-2">
+                      <span class="text-xs text-stone-400 font-medium">Mã ưu đãi:</span>
+                      <span class="px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-950 border border-emerald-200/90 font-mono font-black text-xs sm:text-sm tracking-widest select-all shadow-2xs">
+                        FREESHIP
+                      </span>
+                    </div>
+                    <button type="button" class="btn-copy-voucher inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-ink hover:bg-black text-white text-xs font-semibold transition cursor-pointer shadow-xs active:scale-95 shrink-0" data-code="FREESHIP">
+                      <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0013.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 01-.75.75H9a.75.75 0 01-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 01-2.25 2.25H6.75A2.25 2.25 0 014.5 19.5V6.257c0-1.108.806-2.057 1.907-2.185a48.208 48.208 0 011.927-.184"/></svg>
+                      <span>Sao chép mã</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Voucher 3: H2TVIP -->
+              <div class="relative flex flex-col sm:flex-row items-stretch rounded-2xl border bg-[#FCFBF9] hover:bg-white border-stone-200/90 shadow-2xs hover:shadow-xs hover:border-purple-300 transition-all duration-200 overflow-hidden group">
+                <div class="w-full sm:w-32 p-4 flex sm:flex-col items-center justify-between sm:justify-center text-center shrink-0 border-b sm:border-b-0 sm:border-r border-dashed border-purple-200 bg-purple-500/10 text-purple-900 select-none">
+                  <span class="text-sm sm:text-base font-black uppercase tracking-tight leading-tight">GIẢM 10%</span>
+                  <span class="text-[10px] uppercase font-semibold text-purple-800 sm:mt-1.5 px-2 py-0.5 rounded-full bg-purple-200/80">Hội Viên</span>
+                </div>
+                <div class="flex-1 p-4 sm:p-5 flex flex-col justify-between min-w-0">
+                  <div>
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                      <h4 class="text-sm sm:text-base font-bold text-ink leading-snug">Đặc Quyền Tri Ân Khách Hàng Thân Thiết</h4>
+                      <span class="text-[10px] px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/80 font-semibold shrink-0">Có hiệu lực</span>
+                    </div>
+                    <p class="text-xs text-stone-500 font-light leading-relaxed">Giảm 10% cho toàn bộ sản phẩm LifeWear cao cấp.</p>
+                    <div class="flex flex-wrap items-center gap-2 text-xs text-stone-400 mt-2 font-light">
+                      <span>HSD: <strong class="text-stone-600 font-medium">31/12/2026</strong></span>
+                      <span class="text-stone-300">•</span>
+                      <span class="text-stone-500">Đơn hàng từ 399.000₫</span>
+                    </div>
+                  </div>
+                  <div class="flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 pt-3.5 mt-3.5 border-t border-dashed border-stone-200/90">
+                    <div class="flex items-center gap-2">
+                      <span class="text-xs text-stone-400 font-medium">Mã ưu đãi:</span>
+                      <span class="px-3 py-1.5 rounded-xl bg-purple-50 text-purple-950 border border-purple-200/90 font-mono font-black text-xs sm:text-sm tracking-widest select-all shadow-2xs">
+                        H2TVIP
+                      </span>
+                    </div>
+                    <button type="button" class="btn-copy-voucher inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-ink hover:bg-black text-white text-xs font-semibold transition cursor-pointer shadow-xs active:scale-95 shrink-0" data-code="H2TVIP">
+                      <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0013.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 01-.75.75H9a.75.75 0 01-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 01-2.25 2.25H6.75A2.25 2.25 0 014.5 19.5V6.257c0-1.108.806-2.057 1.907-2.185a48.208 48.208 0 011.927-.184"/></svg>
+                      <span>Sao chép mã</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+            </div>
+          </div>
+
+          <!-- Change Password Form -->
+          <div class="bg-white rounded-3xl p-6 sm:p-8 border border-stone-200 shadow-xs">
+            <h3 class="text-base font-bold text-ink mb-1">Đổi Mật Khẩu Đăng Nhập</h3>
+            <p class="text-xs text-stone-500 font-light mb-6">Đảm bảo an toàn tài khoản với mật khẩu tối thiểu 6 ký tự.</p>
+
+            <form id="form-change-password" class="space-y-4">
+              <div>
+                <label for="input-current-password" class="block text-xs font-semibold text-ink mb-1.5">Mật khẩu hiện tại *</label>
+                <input type="password" id="input-current-password" required class="w-full px-4 py-2.5 rounded-xl border border-stone-200 text-xs text-ink focus:outline-none focus:border-ink" />
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label for="input-new-password" class="block text-xs font-semibold text-ink mb-1.5">Mật khẩu mới *</label>
+                  <input type="password" id="input-new-password" required minlength="6" class="w-full px-4 py-2.5 rounded-xl border border-stone-200 text-xs text-ink focus:outline-none focus:border-ink" />
+                </div>
+                <div>
+                  <label for="input-confirm-password" class="block text-xs font-semibold text-ink mb-1.5">Xác nhận mật khẩu mới *</label>
+                  <input type="password" id="input-confirm-password" required minlength="6" class="w-full px-4 py-2.5 rounded-xl border border-stone-200 text-xs text-ink focus:outline-none focus:border-ink" />
+                </div>
+              </div>
+              <div class="pt-2">
+                <button type="submit" class="px-6 py-2.5 rounded-full bg-white hover:bg-stone-50 text-ink border border-stone-300 text-xs font-semibold transition cursor-pointer shadow-xs">
+                  Đổi Mật Khẩu
+                </button>
+              </div>
+            </form>
+          </div>
+
+        </div>
+
+      </div>
+
+    </div>
+  </main>
+
+  <!-- 3. Footer Root -->
+  <div id="footer-root"></div>
+
+  <!-- 4. Global Overlays -->
+  <!-- Avatar Change Modal -->
+  <!-- Avatar Change Modal -->
+  <div id="avatar-modal" class="fixed inset-0 z-[9999] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 hidden">
+    <div id="avatar-modal-dialog" class="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-7 shadow-2xl border border-stone-200 transform scale-95 transition-transform duration-200 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between pb-3.5 border-b border-stone-100 mb-5">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-xl bg-ink text-white flex items-center justify-center text-xs shrink-0">
+            📷
+          </div>
+          <div>
+            <h4 class="text-sm font-bold text-ink uppercase tracking-wider">Đổi Ảnh Đại Diện</h4>
+            <p class="text-[11px] text-stone-400 font-light">Chọn avatar có sẵn hoặc tải ảnh mới từ máy tính</p>
+          </div>
+        </div>
+        <button type="button" id="btn-close-avatar-modal" class="text-stone-400 hover:text-ink p-1 rounded-full hover:bg-stone-100 transition cursor-pointer" title="Đóng">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <!-- Live Preview -->
+      <div class="flex items-center gap-4 p-4 rounded-2xl bg-[#FCFBF9] border border-stone-200/80 mb-5">
+        <div class="relative w-16 h-16 sm:w-20 sm:h-20 rounded-full overflow-hidden border-2 border-amber-400 shrink-0 shadow-sm bg-neutral-100">
+          <img id="avatar-modal-preview" src="../assets/images/avatar/35cd0ce6fa57dc66713a53cba8cf36f4.jpg" alt="Preview" class="w-full h-full object-cover" />
+        </div>
+        <div class="min-w-0 flex-1">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-amber-700 bg-amber-50 border border-amber-200/60 px-2 py-0.5 rounded-full">Xem trước hiển thị</span>
+            <span id="avatar-preview-badge" class="text-[10px] text-stone-400">Sẵn sàng lưu</span>
+          </div>
+          <h5 id="avatar-preview-name" class="text-sm font-bold text-ink truncate mt-1">Khách Hàng H2T</h5>
+          <p class="text-xs text-stone-500 font-light">Ảnh đại diện mới sẽ hiển thị đồng bộ trên toàn bộ hệ thống.</p>
+        </div>
+      </div>
+
+      <!-- Option 1: Preset Avatars from /assets/images/avatar -->
+      <div class="mb-5">
+        <div class="flex items-center justify-between mb-2.5">
+          <label class="block text-xs font-bold uppercase tracking-wider text-ink">
+            1. Bộ sưu tập Avatar LifeWear có sẵn
+          </label>
+          <button type="button" id="btn-avatar-random" class="text-[11px] font-semibold text-amber-600 hover:text-amber-700 hover:underline flex items-center gap-1 cursor-pointer transition">
+            <span>🎲 Chọn ngẫu nhiên</span>
+          </button>
+        </div>
+        <div id="avatar-presets-grid" class="grid grid-cols-3 sm:grid-cols-6 gap-2.5">
+          <!-- Rendered via JS -->
+        </div>
+      </div>
+
+      <!-- Option 2: Upload from Local Machine (File input) -->
+      <div class="mb-5 pt-4 border-t border-stone-100">
+        <div class="flex items-center justify-between mb-2.5">
+          <label class="block text-xs font-bold uppercase tracking-wider text-ink">
+            2. Tải ảnh từ máy tính của bạn
+          </label>
+          <span class="text-[10px] text-stone-400">JPG, PNG, WebP • Tối đa 5MB</span>
+        </div>
+        <label class="flex flex-col items-center justify-center p-4 border-2 border-dashed border-stone-200 hover:border-ink rounded-2xl cursor-pointer bg-stone-50/50 hover:bg-stone-50 transition group">
+          <svg class="w-7 h-7 text-stone-400 group-hover:text-ink transition mb-1.5" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 16.5V9.75m0 0l3 3m-3-3l-3 3M6.75 19.5a4.5 4.5 0 01-1.41-8.775 5.25 5.25 0 0110.233-2.33 3 3 0 013.758 3.848A3.752 3.752 0 0118 19.5H6.75z"/></svg>
+          <span class="text-xs font-semibold text-ink group-hover:underline">Bấm vào đây để chọn tệp ảnh từ thiết bị</span>
+          <span class="text-[10px] text-stone-400 mt-0.5">Hệ thống tự động nén tối ưu hiển thị sắc nét</span>
+          <input type="file" id="input-avatar-file" accept="image/*" class="hidden" />
+        </label>
+      </div>
+
+      <!-- Option 3: Image URL -->
+      <div class="mb-6 pt-4 border-t border-stone-100">
+        <label for="input-avatar-url" class="block text-xs font-bold uppercase tracking-wider text-ink mb-2">
+          3. Hoặc dán đường dẫn ảnh bên ngoài (URL)
+        </label>
+        <div class="flex gap-2">
+          <input type="url" id="input-avatar-url" placeholder="https://images.unsplash.com/photo-..." class="flex-1 px-3.5 py-2 rounded-xl border border-stone-200 text-xs text-ink focus:outline-none focus:border-ink placeholder:text-stone-400" />
+          <button type="button" id="btn-preview-avatar-url" class="px-3.5 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-ink text-xs font-semibold transition cursor-pointer shrink-0">
+            Xem thử
+          </button>
+        </div>
+      </div>
+
+      <!-- Action Footer -->
+      <div class="flex items-center justify-between gap-2.5 pt-4 border-t border-stone-100">
+        <button type="button" id="btn-reset-avatar-default" class="text-[11px] text-stone-400 hover:text-rose-600 transition cursor-pointer">
+          Đặt lại ảnh gốc
+        </button>
+        <div class="flex items-center gap-2">
+          <button type="button" id="btn-cancel-avatar-modal" class="px-4 py-2 rounded-full border border-stone-200 text-xs font-semibold text-stone-600 hover:bg-stone-50 transition cursor-pointer">
+            Hủy bỏ
+          </button>
+          <button type="button" id="btn-save-avatar" class="px-5 py-2 rounded-full bg-ink text-white hover:bg-black text-xs font-semibold transition cursor-pointer shadow-xs">
+            Lưu Ảnh Đại Diện
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="cart-drawer-root"></div>
+  <div id="auth-modal-root"></div>
+  <!-- Bootstrap Script -->
+  <script type="module">
+    import '../js/utils/cacheManager.js?v=6.4';
+    import { authService } from '../js/services/authService.js?v=6.4';
+    import { showToast } from '../js/components/toastNotification.js?v=5.2';
+    import { renderHeader } from '../js/components/header.js?v=6.4';
+    import { renderFooter } from '../js/components/footer.js?v=5.2';
+    import { userProfilePage } from '../js/pages/store/userProfile.js?v=5.4';
+    import { searchModal } from '../js/components/searchModal.js?v=5.2';
+
+    // Global profile logout handler accessible from inline button
+    window.handleProfileLogout = (e) => {
+      if (e) e.preventDefault();
+      const mainEl = document.querySelector('main');
+      if (mainEl) mainEl.style.display = 'none';
+
+      // Clear all inputs from DOM immediately
+      document.querySelectorAll('input').forEach(inp => {
+        if (inp.type !== 'submit' && inp.type !== 'button') inp.value = '';
+      });
+
+      authService.logout(false);
+      showToast({
+        title: 'Đã đăng xuất',
+        message: 'Hẹn gặp lại bạn tại H2T LifeWear!',
+        type: 'info'
+      });
+      setTimeout(() => {
+        window.location.replace('./login.html');
+      }, 250);
+    };
+
+    renderHeader('header-root', { isSolidWhite: true });
+    renderFooter('footer-root');
+    userProfilePage.init();
+    searchModal.init();
+  </script>
+</body>
+</html>

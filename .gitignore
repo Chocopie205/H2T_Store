@@ -1,0 +1,23 @@
+# Backend build & logs
+backend/target/
+backend/.mvn/
+backend/*.log
+backend/data/*.db
+backend/data/*.db-journal
+
+# Frontend node dependencies
+frontend/node_modules/
+frontend/.pnpm-store/
+node_modules/
+
+# Environment configurations
+.env
+.env.*
+!.env.example
+
+# IDE & Editor files
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db

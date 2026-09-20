@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="vi" class="scroll-smooth">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Cơ Hội Nghề Nghiệp | H2T LifeWear 2026</title>
+    <meta
+      name="description"
+      content="Gia nhập đội ngũ H2T Store - Cùng lan tỏa phong cách thời trang tối giản, bền vững và trải nghiệm phục vụ tận tâm."
+    />
+
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;1,400&family=Inter:wght@200;300;400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+
+    <!-- Main Compiled Stylesheet -->
+    <link rel="stylesheet" href="../css/output.css?v=2.3" />
+  </head>
+  <body
+    class="bg-[#FAFAF9] text-ink font-sans antialiased min-h-screen flex flex-col"
+  >
+    <!-- 1. Header Navigation -->
+    <div id="header-root"></div>
+
+    <!-- 2. Main Content -->
+    <main class="flex-grow pt-24 sm:pt-28 pb-20">
+      <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+        <!-- Hero Banner -->
+        <div class="text-center max-w-3xl mx-auto mb-16">
+          <span
+            class="text-[10px] font-mono uppercase tracking-[0.25em] text-sand block mb-2 font-semibold"
+            >Gia Nhập Đội Ngũ H2T LifeWear</span
+          >
+          <h1
+            class="font-editorial text-4xl sm:text-5xl lg:text-6xl font-light italic text-ink tracking-tight mb-4"
+          >
+            Cùng Tạo Nên Trang Phục Của Tương Lai
+          </h1>
+          <p
+            class="text-xs sm:text-sm text-stone-600 font-light leading-relaxed"
+          >
+            Tại H2T, chúng tôi tôn trọng tính chân thật, sự tỉ mỉ của văn hóa
+            Nhật Bản và luôn trao quyền cho mỗi cá nhân phát triển vượt bậc
+            trong sự nghiệp thời trang bán lẻ.
+          </p>
+        </div>
+
+        <!-- Core Values 3 Columns -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-16">
+          <div
+            class="p-6 rounded-3xl bg-white border border-stone-200/80 shadow-xs"
+          >
+            <div
+              class="w-10 h-10 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center font-bold mb-4"
+            >
+              01
+            </div>
+            <h3 class="text-sm font-bold text-ink mb-2">
+              Tinh Thần Omotenashi
+            </h3>
+            <p class="text-xs text-stone-600 font-light leading-relaxed">
+              Phục vụ khách hàng bằng sự chân thành, tinh tế và chu đáo từ những
+              chi tiết nhỏ nhất.
+            </p>
+          </div>
+          <div
+            class="p-6 rounded-3xl bg-white border border-stone-200/80 shadow-xs"
+          >
+            <div
+              class="w-10 h-10 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold mb-4"
+            >
+              02
+            </div>
+            <h3 class="text-sm font-bold text-ink mb-2">
+              Môi Trường Bình Đẳng
+            </h3>
+            <p class="text-xs text-stone-600 font-light leading-relaxed">
+              Lộ trình thăng tiến minh bạch, đào tạo chuyên sâu về chất liệu sợi
+              dệt và kỹ năng bán lẻ hiện đại.
+            </p>
+          </div>
+          <div
+            class="p-6 rounded-3xl bg-white border border-stone-200/80 shadow-xs"
+          >
+            <div
+              class="w-10 h-10 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center font-bold mb-4"
+            >
+              03
+            </div>
+            <h3 class="text-sm font-bold text-ink mb-2">Đãi Ngộ Hấp Dẫn</h3>
+            <p class="text-xs text-stone-600 font-light leading-relaxed">
+              Chế độ thưởng doanh số theo tháng, bảo hiểm sức khỏe toàn diện và
+              voucher mua sắm trang phục ưu đãi.
+            </p>
+          </div>
+        </div>
+
+        <!-- Open Job Positions Section -->
+        <div class="space-y-6">
+          <div
+            class="flex items-center justify-between pb-3 border-b border-stone-200"
+          >
+            <h2 class="text-xl sm:text-2xl font-bold text-ink">
+              Vị Trí Đang Mở Tuyển Dụng
+            </h2>
+            <span class="text-xs text-stone-500 font-mono"
+              >Cập nhật tháng 09/2026</span
+            >
+          </div>
+
+          <div id="careers-jobs-list" class="space-y-4">
+            <!-- Rendered via JS -->
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- Apply Job Modal -->
+    <div
+      id="apply-job-modal"
+      class="fixed inset-0 z-[9999] bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 transition-opacity duration-300 opacity-0 hidden"
+    >
+      <div
+        class="bg-white w-full max-w-lg rounded-3xl border border-stone-200 p-6 sm:p-8 shadow-2xl"
+      >
+        <div
+          class="flex items-center justify-between pb-4 border-b border-stone-200 mb-5"
+        >
+          <h3 class="text-base font-bold text-ink">Nộp Hồ Sơ Ứng Tuyển</h3>
+          <button
+            type="button"
+            id="close-apply-modal"
+            class="w-8 h-8 rounded-full bg-stone-100 hover:bg-stone-200 text-stone-500 hover:text-ink flex items-center justify-center text-sm font-bold cursor-pointer"
+          >
+            ✕
+          </button>
+        </div>
+
+        <form id="form-apply-job" class="space-y-4">
+          <div>
+            <label class="block text-xs font-semibold text-ink mb-1"
+              >Vị trí ứng tuyển</label
+            >
+            <input
+              type="text"
+              id="apply-job-role"
+              readonly
+              class="w-full px-4 py-2.5 rounded-xl border border-stone-200 bg-stone-50 text-xs text-ink font-semibold"
+            />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-ink mb-1"
+              >Họ và tên *</label
+            >
+            <input
+              type="text"
+              required
+              placeholder="Nguyễn Văn A"
+              class="w-full px-4 py-2.5 rounded-xl border border-stone-200 text-xs text-ink focus:outline-none focus:border-ink"
+            />
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-ink mb-1"
+                >Số điện thoại *</label
+              >
+              <input
+                type="tel"
+                required
+                placeholder="0988..."
+                class="w-full px-4 py-2.5 rounded-xl border border-stone-200 text-xs text-ink focus:outline-none focus:border-ink"
+              />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-ink mb-1"
+                >Email *</label
+              >
+              <input
+                type="email"
+                required
+                placeholder="name@email.com"
+                class="w-full px-4 py-2.5 rounded-xl border border-stone-200 text-xs text-ink focus:outline-none focus:border-ink"
+              />
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-ink mb-1"
+              >Link CV / Hồ sơ ứng tuyển (Drive/Dropbox/PDF) *</label
+            >
+            <input
+              type="url"
+              required
+              placeholder="https://..."
+              class="w-full px-4 py-2.5 rounded-xl border border-stone-200 text-xs text-ink focus:outline-none focus:border-ink"
+            />
+          </div>
+          <button
+            type="submit"
+            class="w-full py-3 rounded-full bg-ink hover:bg-neutral-800 text-white text-xs font-semibold uppercase tracking-wider transition cursor-pointer shadow-xs mt-2"
+          >
+            Gửi Hồ Sơ Ứng Tuyển
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <!-- 3. Footer -->
+    <div id="footer-root"></div>
+
+    <div id="cart-drawer-root"></div>
+    <div id="auth-modal-root"></div>
+    <div id="toast-container"></div>
+
+    <!-- Bootstrap Script -->
+    <script type="module">
+      import { renderHeader } from "../js/components/header.js?v=4.5";
+      import { renderFooter } from "../js/components/footer.js?v=4.5";
+      import { careersPage } from "../js/pages/store/careers.js";
+      import { searchModal } from "../js/components/searchModal.js";
+
+      renderHeader("header-root", { isSolidWhite: true });
+      renderFooter("footer-root");
+      careersPage.init();
+      searchModal.init();
+    </script>
+  </body>
+</html>

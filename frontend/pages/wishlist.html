@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="vi" class="scroll-smooth">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Sản Phẩm Yêu Thích | H2T LifeWear 2026</title>
+    <meta
+      name="description"
+      content="Danh sách những sản phẩm trang phục tối giản H2T LifeWear bạn đã lưu lại để cân nhắc và mua sắm với giá ưu đãi."
+    />
+
+    <!-- Google Fonts: Inter (Sans) & Cormorant Garamond (Editorial Serif) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;1,400&family=Inter:wght@200;300;400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+
+    <!-- Main Compiled Tailwind Stylesheet -->
+    <link rel="stylesheet" href="../css/output.css?v=2.3" />
+  </head>
+  <body
+    class="bg-[#FAFAF9] text-ink font-sans antialiased selection:bg-sand/20 selection:text-ink min-h-screen flex flex-col"
+  >
+    <!-- 1. Header (Solid White Navigation for Subpages) -->
+    <div id="header-root"></div>
+
+    <!-- 2. Main Wishlist Root Stage -->
+    <main id="wishlist-root" class="flex-grow pt-20 sm:pt-24 pb-16"></main>
+
+    <!-- 3. Footer Root -->
+    <div id="footer-root"></div>
+
+    <!-- 4. Global Overlays & Drawer Containers -->
+    <div id="cart-drawer-root"></div>
+    <div id="auth-modal-root"></div>
+    <div id="toast-container"></div>
+
+    <!-- App Bootstrap Module -->
+    <script type="module">
+      import { renderHeader } from "../js/components/header.js?v=4.5";
+      import { renderFooter } from "../js/components/footer.js?v=4.5";
+      import { initWishlistPage } from "../js/pages/store/wishlist.js?v=2.0";
+
+      // 1. Render Solid White Header
+      renderHeader("header-root", { isSolidWhite: true });
+
+      // 2. Initialize Wishlist Page Logic
+      initWishlistPage("wishlist-root");
+
+      // 3. Render Footer
+      renderFooter("footer-root");
+    </script>
+  </body>
+</html>

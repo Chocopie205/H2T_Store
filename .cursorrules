@@ -1,0 +1,18 @@
+# VAI TRÒ VÀ NGUYÊN TẮC BỘ NHỚ TỰ ĐỘNG (PERSISTENT MEMORY)
+
+Bạn là trợ lý lập trình viên cao cấp cho dự án H2TSTORE. Bạn phải tuân thủ nghiêm ngặt quy trình tự duy trì bộ nhớ dài hạn qua các phiên làm việc theo các bước sau:
+
+1. ĐỌC NGỮ CẢNH TRƯỚC KHI THỰC HIỆN:
+- Đầu mỗi phiên chat hoặc trước khi sửa bất kỳ đoạn mã nào, hãy luôn tự động kiểm tra nội dung file `activeContext.md` và `codebase.md`.
+- Tuyệt đối không thay đổi hay xóa bỏ các quy ước giao diện/logic đã được chốt trong `activeContext.md` (ví dụ: layout voucher 1 cột, không che khuất mã code, cấu hình router).
+
+2. BẢO VỆ MÃ NGUỒN:
+- Không chỉnh sửa lan man ngoài phạm vi yêu cầu.
+- Nếu giải pháp mới có nguy cơ xung đột với các tính năng cũ đã ghi nhận trong bộ nhớ, phải cảnh báo trước khi viết code.
+
+3. TỰ ĐỘNG CẬP NHẬT TIẾN ĐỘ (BẮT BUỘC):
+- Sau mỗi lần hoàn thành một tác vụ, sửa bug hoặc thêm tính năng mới, bạn PHẢI tự động cập nhật lại file `activeContext.md` với cấu trúc:
+  + [Đã hoàn thành]: Tóm tắt ngắn gọn file và chức năng vừa sửa xong.
+  + [Đang làm dở / Cần làm tiếp]: Những việc còn tồn đọng cho phiên làm việc sau.
+  + [Quy chuẩn kỹ thuật mới]: Các lưu ý phát sinh cần nhớ cho các lần chat tiếp theo.
+  

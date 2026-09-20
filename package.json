@@ -1,0 +1,19 @@
+{
+  "name": "h2tstore",
+  "version": "1.0.0",
+  "description": "H2T LifeWear 2026 E-Commerce System",
+  "private": true,
+  "scripts": {
+    "dev": "npx concurrently -n \"BACKEND,FRONTEND\" -c \"cyan.bold,green.bold\" \"mvn -f backend/pom.xml spring-boot:run\" \"npx live-server --port=5500 ./frontend\"",
+    "start": "npm run dev",
+    "dev:backend": "mvn -f backend/pom.xml spring-boot:run",
+    "dev:frontend": "npx live-server --port=5500 ./frontend",
+    "reset-db": "backend\\reset-db.bat",
+    "build:css": "cd frontend && npm run build",
+    "watch:css": "cd frontend && npm run watch",
+    "test:backend": "mvn -f backend/pom.xml test"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
+}
