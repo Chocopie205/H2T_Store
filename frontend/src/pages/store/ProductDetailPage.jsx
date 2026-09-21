@@ -224,9 +224,17 @@ export default function ProductDetailPage() {
     return colorMap[hex?.toUpperCase?.()] || hex;
   }
 
-  const handleToggleWishlist = () => {
-    const saved = wishlistService.toggleWishlist(product.id, true);
-    setIsWishlisted(saved);
+  const handleToggleWishlist = async () => {
+    if (!product) return;
+    const user = authService.getCurrentUser();
+    if (!user) {
+      setIsWishlisted(false);
+      await wishlistService.toggleWishlist(product.id, true);
+      setIsWishlisted(false);
+      return;
+    }
+    const saved = await wishlistService.toggleWishlist(product.id, true);
+    setIsWishlisted(Boolean(saved));
   };
 
   const handleAddToCart = async (goToCheckout = false) => {
@@ -478,25 +486,6 @@ export default function ProductDetailPage() {
 
           {/* RIGHT: Interactive Sticky Buy Box (Col 8-12 on LG) */}
           <div className="lg:col-span-5 lg:sticky lg:top-24 flex flex-col">
-            {/* SKU & Rating Meta Row */}
-            <div className="flex items-center justify-between gap-4 mb-2">
-              <span className="text-[11px] font-mono uppercase tracking-widest text-stone">
-                MÃ SP: H2T-2026-{product.id?.toUpperCase()}
-              </span>
-
-              <div className="flex items-center gap-1.5 text-xs text-stone">
-                <div className="flex items-center text-amber-500">
-                  {[1, 2, 3, 4, 5].map((star) => (
-                    <svg key={star} className="w-3.5 h-3.5 fill-current" viewBox="0 0 20 20">
-                      <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
-                    </svg>
-                  ))}
-                </div>
-                <span className="font-semibold text-ink">{product.rating || 4.9}</span>
-                <span>({Math.floor((product.salesCount || 1000) / 10)} đánh giá)</span>
-              </div>
-            </div>
-
             {/* Product Name & Status Badge */}
             <div className="mb-3">
               {isOutOfStock && (
@@ -586,19 +575,38 @@ export default function ProductDetailPage() {
 
             {/* Size Selector & Chi Tiết Số Lượng Tồn Kho Từng Size */}
             <div className="mb-6">
-              <div className="flex items-center justify-between text-xs mb-2.5">
-                <span className="text-stone">
-                  Kích cỡ:{' '}
-                  <strong className="text-ink font-semibold" id="selected-size-label">
-                    {selectedSize}
-                  </strong>
-                </span>
+              <div className="flex items-center justify-between text-xs mb-3">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="text-stone">
+                    Kích cỡ:{' '}
+                    <strong className="text-ink font-bold text-sm" id="selected-size-label">
+                      {selectedSize}
+                    </strong>
+                  </span>
+                  {/* Badge số lượng tồn của Size đang chọn */}
+                  {isSelectedSizeOutOfStock ? (
+                    <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-50 text-rose-600 border border-rose-200/70">
+                      <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
+                      Hết hàng
+                    </span>
+                  ) : currentSizeQty <= 3 ? (
+                    <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200/70">
+                      <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
+                      Chỉ còn {currentSizeQty} sp
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200/70">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                      Còn {currentSizeQty} sản phẩm
+                    </span>
+                  )}
+                </div>
                 {product.gender !== 'ACCESSORIES' && (
                   <button
                     type="button"
                     id="open-size-guide-btn"
                     onClick={() => setIsSizeModalOpen(true)}
-                    className="inline-flex items-center gap-1 text-xs font-medium text-ink hover:text-crimson hover:underline cursor-pointer transition"
+                    className="inline-flex items-center gap-1 text-xs font-medium text-stone-600 hover:text-ink hover:underline cursor-pointer transition"
                   >
                     <svg
                       className="w-3.5 h-3.5"
@@ -618,8 +626,8 @@ export default function ProductDetailPage() {
                 )}
               </div>
 
-              {/* Lưới chọn Size với số lượng còn lại bắt mắt */}
-              <div className="flex items-center gap-2.5 flex-wrap" id="size-options-container">
+              {/* Lưới chọn Size đồng bộ, tinh tế chuẩn LifeWear */}
+              <div className="flex items-center gap-2 sm:gap-2.5 flex-wrap" id="size-options-container">
                 {sizes.map((sz) => {
                   const qty =
                     sizeStock[sz] !== undefined
@@ -643,80 +651,120 @@ export default function ProductDetailPage() {
                           setQuantity(1);
                         }
                       }}
-                      className={`size-pill-btn group relative min-w-[72px] min-h-[52px] px-3.5 py-2 rounded-2xl border transition-all duration-200 cursor-pointer flex flex-col items-center justify-center gap-0.5 ${
+                      className={`size-pill-btn group relative min-w-[54px] sm:min-w-[62px] h-11 sm:h-12 px-3.5 rounded-xl border font-semibold text-sm transition-all duration-200 cursor-pointer flex items-center justify-center select-none ${
                         isSelected
-                          ? 'bg-ink text-white border-ink shadow-md scale-105 ring-2 ring-ink/20'
+                          ? 'bg-ink text-white border-ink shadow-xs ring-2 ring-ink/10'
                           : isSzOutOfStock
-                            ? 'bg-stone-50 text-stone-400 border-stone-200/60 opacity-60 hover:opacity-80'
-                            : 'bg-white text-ink border-stone-200 hover:border-ink/50 hover:bg-neutral-50 shadow-2xs'
+                            ? 'bg-stone-100/60 text-stone-300 border-stone-200/50 cursor-not-allowed'
+                            : 'bg-white text-ink border-stone-200/90 hover:border-ink/60 hover:bg-stone-50/80 shadow-2xs'
                       }`}
-                      title={`Size ${sz}: Còn ${qty} sản phẩm`}
+                      title={`Size ${sz}: ${isSzOutOfStock ? 'Tạm hết hàng' : `Còn ${qty} sản phẩm sẵn có`}`}
                     >
                       <span
-                        className={`font-mono font-bold text-sm ${isSzOutOfStock ? 'line-through text-stone-400' : ''}`}
+                        className={`tracking-wider ${
+                          isSzOutOfStock ? 'line-through text-stone-300' : isSelected ? 'text-white' : 'text-ink'
+                        }`}
                       >
                         {sz}
                       </span>
-                      <span
-                        className={`text-[10px] font-mono tracking-tight ${
-                          isSelected
-                            ? 'text-stone-300'
-                            : isSzOutOfStock
-                              ? 'text-rose-500 font-semibold'
-                              : qty <= 3
-                                ? 'text-amber-600 font-bold'
-                                : 'text-stone-500'
-                        }`}
-                      >
-                        {isSzOutOfStock ? 'Hết hàng' : `Còn ${qty}`}
-                      </span>
-                      {/* Chấm tròn báo trạng thái */}
-                      <span
-                        className={`absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full ${
-                          isSzOutOfStock
-                            ? 'bg-rose-500'
-                            : qty <= 3
-                              ? 'bg-amber-400 animate-pulse'
-                              : 'bg-emerald-500'
-                        }`}
-                      />
+
+                      {/* Huy hiệu tinh tế khi hết hàng hoặc sắp hết */}
+                      {isSzOutOfStock && (
+                        <span className="absolute -top-1.5 -right-1 px-1.5 py-0.5 bg-stone-200 text-stone-500 text-[9px] font-semibold rounded-full leading-none scale-90">
+                          Hết
+                        </span>
+                      )}
+                      {!isSzOutOfStock && qty <= 3 && (
+                        <span
+                          className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-amber-500 ring-2 ring-white animate-pulse"
+                          title={`Chỉ còn ${qty} sản phẩm`}
+                        />
+                      )}
                     </button>
                   );
                 })}
               </div>
 
               {/* Bảng trạng thái tồn kho thời gian thực của Size đã chọn */}
-              <div className="mt-3.5 p-3.5 rounded-2xl bg-stone-50 border border-stone-200/80 flex items-center justify-between gap-3 text-xs animate-in fade-in duration-200">
-                <div className="flex items-center gap-2.5 min-w-0">
+              <div className="mt-4 p-3.5 sm:p-4 rounded-2xl bg-stone-50/80 border border-stone-200/80 flex items-start sm:items-center justify-between gap-3 text-xs transition-all duration-200">
+                <div className="flex items-start sm:items-center gap-3 min-w-0">
                   <div
-                    className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 border ${
+                    className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 border ${
                       isSelectedSizeOutOfStock
-                        ? 'bg-rose-50 text-rose-600 border-rose-200'
+                        ? 'bg-rose-50 text-rose-600 border-rose-200/80'
                         : currentSizeQty <= 3
-                          ? 'bg-amber-50 text-amber-600 border-amber-200'
-                          : 'bg-emerald-50 text-emerald-600 border-emerald-200'
+                          ? 'bg-amber-50 text-amber-600 border-amber-200/80'
+                          : 'bg-emerald-50 text-emerald-600 border-emerald-200/80'
                     }`}
                   >
-                    {isSelectedSizeOutOfStock ? '🚫' : currentSizeQty <= 3 ? '⚡' : '📦'}
+                    {isSelectedSizeOutOfStock ? (
+                      <svg
+                        className="w-4 h-4 text-rose-600"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.8"
+                        viewBox="0 0 24 24"
+                      >
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z"
+                        />
+                      </svg>
+                    ) : currentSizeQty <= 3 ? (
+                      <svg
+                        className="w-4 h-4 text-amber-600"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.8"
+                        viewBox="0 0 24 24"
+                      >
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z"
+                        />
+                      </svg>
+                    ) : (
+                      <svg
+                        className="w-4 h-4 text-emerald-600"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.8"
+                        viewBox="0 0 24 24"
+                      >
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          d="M20.25 7.5l-.625 10.632a2.25 2.25 0 01-2.247 2.118H6.622a2.25 2.25 0 01-2.247-2.118L3.75 7.5M10 11.25h4M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125z"
+                        />
+                      </svg>
+                    )}
                   </div>
+
                   <div className="min-w-0">
-                    <div className="font-semibold text-ink flex items-center gap-1.5 flex-wrap">
-                      <span>
-                        Size <strong className="font-mono text-ink">{selectedSize}</strong>:
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="px-2 py-0.5 rounded-md bg-stone-200/70 text-ink font-semibold text-[11px] tracking-tight">
+                        Size {selectedSize}
                       </span>
                       {isSelectedSizeOutOfStock ? (
-                        <span className="text-rose-600 font-bold">Tạm hết hàng trong kho</span>
+                        <span className="text-rose-600 font-semibold flex items-center gap-1.5 text-xs">
+                          <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
+                          Tạm hết hàng trong kho
+                        </span>
                       ) : currentSizeQty <= 3 ? (
-                        <span className="text-amber-700 font-bold">
+                        <span className="text-amber-700 font-semibold flex items-center gap-1.5 text-xs">
+                          <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
                           Chỉ còn {currentSizeQty} sản phẩm cuối cùng!
                         </span>
                       ) : (
-                        <span className="text-emerald-700 font-bold">
+                        <span className="text-emerald-700 font-semibold flex items-center gap-1.5 text-xs">
+                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                           Còn {currentSizeQty} sản phẩm sẵn có
                         </span>
                       )}
                     </div>
-                    <p className="text-[11px] text-stone-500 truncate mt-0.5">
+                    <p className="text-[11px] text-stone-500 mt-1 leading-relaxed">
                       {isSelectedSizeOutOfStock
                         ? 'Sản phẩm đang được xưởng sản xuất bổ sung đợt mới.'
                         : 'Sẵn sàng đóng gói và giao nhanh 2-4 ngày toàn quốc.'}
@@ -724,9 +772,12 @@ export default function ProductDetailPage() {
                   </div>
                 </div>
 
-                <div className="text-right shrink-0">
-                  <span className="text-[10px] font-mono text-stone-400 block">
-                    Tổng tồn: {inv.stock}
+                <div className="text-right shrink-0 pl-3 border-l border-stone-200/70 hidden sm:block">
+                  <span className="text-[10px] uppercase tracking-wider text-stone-400 block font-medium">
+                    Tổng tồn
+                  </span>
+                  <span className="text-xs font-semibold text-ink">
+                    {inv.stock} sp
                   </span>
                 </div>
               </div>

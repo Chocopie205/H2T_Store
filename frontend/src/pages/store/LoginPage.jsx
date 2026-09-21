@@ -60,8 +60,8 @@ export default function LoginPage() {
       const isAdmin = isUserAdmin(user);
       if (isAdmin) {
         navigate('/admin');
-      } else if (redirectParam === 'admin.html') {
-        authService.logout(false);
+      } else if (redirectParam === 'admin.html' || redirectParam === 'admin') {
+        navigate('/profile');
       } else if (redirectParam) {
         const dest = redirectParam.replace(/\.html$/, '').replace(/^\.?\//, '/');
         navigate(dest.startsWith('/') ? dest : `/${dest}`);
@@ -102,11 +102,13 @@ export default function LoginPage() {
 
       if (redirectParam === 'admin.html' || redirectParam === 'admin') {
         showToast({
-          title: 'Không có quyền Quản trị ⚠️',
-          message:
-            'Tài khoản vừa đăng nhập là Khách hàng (Role CUSTOMER). Để vào trang Admin, vui lòng đăng nhập tài khoản Quản trị viên!',
-          type: 'warning',
+          title: 'Đăng nhập thành công',
+          message: `Chào mừng ${user.name || 'bạn'}! Bạn đã đăng nhập tài khoản Khách hàng (khu vực Admin chỉ dành cho Quản trị viên).`,
+          type: 'info',
         });
+        setTimeout(() => {
+          navigate('/profile');
+        }, 400);
         return;
       }
 

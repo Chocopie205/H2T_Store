@@ -54,10 +54,10 @@ export default function WishlistPage() {
 
   const isAdmin = isUserAdmin(user);
 
-  const handleRemove = (e, productId) => {
+  const handleRemove = async (e, productId) => {
     e.preventDefault();
     e.stopPropagation();
-    wishlistService.toggleWishlist(productId, true);
+    await wishlistService.toggleWishlist(productId, true);
     syncWishlist();
   };
 

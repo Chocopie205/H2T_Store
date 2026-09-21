@@ -62,10 +62,11 @@ export default function SecurityTab({ onLogout }) {
   };
 
   const handleLogout = () => {
-    authService.logout(false);
-    adminAuthService.logout();
-    if (onLogout) onLogout();
-    else window.location.href = '/login?redirect=admin.html';
+    if (onLogout) {
+      onLogout();
+    } else {
+      adminAuthService.logout('/login');
+    }
   };
 
   return (

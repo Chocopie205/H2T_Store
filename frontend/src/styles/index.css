@@ -31,13 +31,20 @@
     transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.nav-dropdown-item:hover .mega-dropdown,
-.nav-dropdown-item:focus-within .mega-dropdown,
 .nav-dropdown-item.is-open .mega-dropdown {
+  display: block !important;
   opacity: 1 !important;
   visibility: visible !important;
   pointer-events: auto !important;
   transform: translateY(0) !important;
+}
+
+.nav-dropdown-item:not(.is-open) .mega-dropdown,
+.mega-dropdown.hidden {
+  display: none !important;
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
 }
 
 /* Header transition on dropdown hover */

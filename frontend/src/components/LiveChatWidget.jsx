@@ -1,76 +1,54 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { Link } from 'react-router-dom';
 import { authService } from '../services/authService.js';
-import { chatService } from '../services/chatService.js';
+import { aiChatService } from '../services/aiChatService.js';
 
 export default function LiveChatWidget() {
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState([]);
   const [inputValue, setInputValue] = useState('');
-  const [activeConvId, setActiveConvId] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
   const messagesEndRef = useRef(null);
   const inputRef = useRef(null);
 
-  const getCurrentCustomerInfo = () => {
-    const currentUser = authService.getCurrentUser();
-    return {
-      userId: currentUser?.id || null,
-      customerName: currentUser?.name || 'Khách Hàng',
-      customerEmail: currentUser?.email || '',
-      customerPhone: currentUser?.phone || '',
-      customerTier: currentUser?.membershipTier || 'Thành Viên',
-    };
-  };
-
-  const ensureConversation = async () => {
+  // Tải lịch sử đoạn chat của tài khoản hiện tại
+  const loadHistory = async () => {
     try {
-      const info = getCurrentCustomerInfo();
-      const savedConvId = localStorage.getItem('h2t_customer_active_conv_id');
-
-      const conv = await chatService.getOrCreateConversation({
-        conversationId: savedConvId || null,
-        userId: info.userId,
-        customerName: info.customerName,
-        customerEmail: info.customerEmail,
-        customerPhone: info.customerPhone,
-        topic: 'Tư Vấn Sản Phẩm & Đơn Hàng',
-      });
-
-      if (conv && conv.id) {
-        setActiveConvId(conv.id);
-        localStorage.setItem('h2t_customer_active_conv_id', conv.id);
-        return conv.id;
-      }
+      const history = await aiChatService.getHistory();
+      setMessages(history || []);
     } catch (e) {
-      console.warn('Lỗi khi kết nối cuộc hội thoại:', e);
-    }
-    return null;
-  };
-
-  const fetchMessages = async (convId) => {
-    const cid = convId || activeConvId;
-    if (!cid) return;
-    try {
-      const msgs = await chatService.getMessages(cid, 'customer');
-      setMessages(msgs || []);
-    } catch (e) {
-      console.warn('Lỗi tải tin nhắn chat:', e);
+      console.warn('Lỗi tải lịch sử chat:', e);
     }
   };
 
+  // Tự động cuộn xuống cuối khi có tin nhắn mới
   useEffect(() => {
     if (messagesEndRef.current) {
       messagesEndRef.current.scrollIntoView({ behavior: 'smooth' });
     }
-  }, [messages]);
+  }, [messages, isLoading]);
 
-  // Global methods
+  // CÔ LẬP TÀI KHOẢN NGHIÊM NGẶT:
+  // Khi đăng xuất, đăng nhập tài khoản khác, hoặc đổi người dùng:
+  // Xóa sạch bộ nhớ tạm ngay lập tức và nạp lại lịch sử riêng của nick mới
+  useEffect(() => {
+    const handleAuthChange = () => {
+      setMessages([]);
+      loadHistory();
+    };
+
+    window.addEventListener('h2t:auth-changed', handleAuthChange);
+    return () => {
+      window.removeEventListener('h2t:auth-changed', handleAuthChange);
+    };
+  }, []);
+
+  // Global methods để mở / đóng widget từ nút nổi hoặc bất kỳ đâu
   useEffect(() => {
     window.liveChatWidget = {
       open: async () => {
         setIsOpen(true);
-        const cid = await ensureConversation();
-        if (cid) fetchMessages(cid);
+        await loadHistory();
         setTimeout(() => inputRef.current?.focus(), 150);
       },
       close: () => setIsOpen(false),
@@ -79,8 +57,7 @@ export default function LiveChatWidget() {
           setIsOpen(false);
         } else {
           setIsOpen(true);
-          const cid = await ensureConversation();
-          if (cid) fetchMessages(cid);
+          await loadHistory();
           setTimeout(() => inputRef.current?.focus(), 150);
         }
       },
@@ -89,73 +66,57 @@ export default function LiveChatWidget() {
     return () => {
       delete window.liveChatWidget;
     };
-  }, [isOpen, activeConvId]);
+  }, [isOpen]);
 
-  // Polling 2.5s when open
-  useEffect(() => {
-    if (!isOpen || !activeConvId) return;
-
-    fetchMessages(activeConvId);
-
-    const pollTimer = setInterval(() => {
-      fetchMessages(activeConvId);
-    }, 2500);
-
-    const handleStorage = (e) => {
-      if (e.key === 'h2t_chat_last_ping') {
-        fetchMessages(activeConvId);
-      }
-    };
-
-    const handleSupportUpdated = () => {
-      fetchMessages(activeConvId);
-    };
-
-    window.addEventListener('storage', handleStorage);
-    window.addEventListener('h2t:support-updated', handleSupportUpdated);
-
-    return () => {
-      clearInterval(pollTimer);
-      window.removeEventListener('storage', handleStorage);
-      window.removeEventListener('h2t:support-updated', handleSupportUpdated);
-    };
-  }, [isOpen, activeConvId]);
-
+  // Gửi tin nhắn tới Gemini AI Stylist
   const handleSendMessage = async (textToSend) => {
     const text = (textToSend !== undefined ? textToSend : inputValue).trim();
     if (!text || isLoading) return;
 
+    // Hiển thị tin nhắn người dùng ngay lập tức
+    const tempUserMsg = {
+      id: 'temp_' + Date.now(),
+      role: 'user',
+      content: text,
+      createdAt: new Date().toISOString(),
+    };
+
+    setMessages((prev) => [...prev, tempUserMsg]);
+    setInputValue('');
+    setIsLoading(true);
+
     try {
-      setIsLoading(true);
-      let cid = activeConvId;
-      if (!cid) {
-        cid = await ensureConversation();
+      const data = await aiChatService.sendMessage(text);
+      if (data && data.aiMessage) {
+        setMessages((prev) => [
+          ...prev.filter((m) => m.id !== tempUserMsg.id),
+          data.userMessage || tempUserMsg,
+          data.aiMessage,
+        ]);
+      } else {
+        await loadHistory();
       }
-      if (!cid) return;
-
-      const info = getCurrentCustomerInfo();
-
-      await chatService.sendCustomerMessage({
-        conversationId: cid,
-        userId: info.userId,
-        customerName: info.customerName,
-        customerEmail: info.customerEmail,
-        customerPhone: info.customerPhone,
-        message: text,
-      });
-
-      setInputValue('');
-      await fetchMessages(cid);
-
-      try {
-        localStorage.setItem('h2t_chat_last_ping', String(Date.now()));
-        window.dispatchEvent(new CustomEvent('h2t:support-updated'));
-      } catch (e) {}
     } catch (e) {
-      console.error('Lỗi khi gửi tin nhắn:', e);
+      console.error('Lỗi khi chat với AI:', e);
+      const errMsg = {
+        id: 'err_' + Date.now(),
+        role: 'model',
+        content: 'Dạ, hiện tại kết nối AI đang gián đoạn. Anh/Chị vui lòng kiểm tra lại kết nối mạng hoặc thử lại sau nhé!',
+        createdAt: new Date().toISOString(),
+      };
+      setMessages((prev) => [...prev, errMsg]);
     } finally {
       setIsLoading(false);
     }
+  };
+
+  // Làm mới cuộc trò chuyện (xóa lịch sử cũ của nick này)
+  const handleClearChat = async () => {
+    if (!window.confirm('Bạn có muốn làm mới cuộc trò chuyện để bắt đầu hỏi chủ đề mới không?')) {
+      return;
+    }
+    await aiChatService.clearHistory();
+    setMessages([]);
   };
 
   const formatMessageTime = (createdAt) => {
@@ -171,6 +132,89 @@ export default function LiveChatWidget() {
     }
   };
 
+  // Render nội dung tin nhắn Markdown với link sản phẩm có thể click trực tiếp
+  const renderMessageContent = (text) => {
+    if (!text) return null;
+
+    // Pattern tìm Markdown link dạng [Tên Sản Phẩm](/product-detail/xyz) hoặc [Tên](/catalog?...)
+    const linkRegex = /\[([^\]]+)\]\(([^)]+)\)/g;
+    const elements = [];
+    let lastIndex = 0;
+    let match;
+
+    while ((match = linkRegex.exec(text)) !== null) {
+      // Phần chữ trước link
+      if (match.index > lastIndex) {
+        elements.push(
+          <span key={`text_${lastIndex}`}>
+            {renderFormattedText(text.substring(lastIndex, match.index))}
+          </span>
+        );
+      }
+
+      const linkText = match[1];
+      const linkHref = match[2];
+
+      // Nếu là link nội bộ cửa hàng
+      if (linkHref.startsWith('/') || linkHref.includes('product-detail')) {
+        elements.push(
+          <Link
+            key={`link_${match.index}`}
+            to={linkHref}
+            onClick={() => setIsOpen(false)}
+            className="inline-flex items-center gap-1 font-bold text-sand hover:text-sand-dark underline decoration-sand/60 hover:decoration-sand px-1.5 py-0.5 rounded bg-sand/10 transition mx-0.5"
+          >
+            <span>🛍️ {linkText}</span>
+            <span className="text-[10px]">&rarr;</span>
+          </Link>
+        );
+      } else {
+        elements.push(
+          <a
+            key={`ext_${match.index}`}
+            href={linkHref}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-sand underline hover:text-sand-dark font-medium"
+          >
+            {linkText}
+          </a>
+        );
+      }
+
+      lastIndex = linkRegex.lastIndex;
+    }
+
+    if (lastIndex < text.length) {
+      elements.push(
+        <span key={`text_end`}>
+          {renderFormattedText(text.substring(lastIndex))}
+        </span>
+      );
+    }
+
+    return elements;
+  };
+
+  // Hỗ trợ in đậm **text** và xuống dòng
+  const renderFormattedText = (raw) => {
+    const lines = raw.split('\n');
+    return lines.map((line, lIdx) => {
+      const parts = line.split(/(\*\*[^*]+\*\*)/g);
+      return (
+        <React.Fragment key={lIdx}>
+          {parts.map((p, pIdx) => {
+            if (p.startsWith('**') && p.endsWith('**')) {
+              return <strong key={pIdx} className="font-bold text-ink">{p.slice(2, -2)}</strong>;
+            }
+            return p;
+          })}
+          {lIdx < lines.length - 1 && <br />}
+        </React.Fragment>
+      );
+    });
+  };
+
   if (!isOpen) return null;
 
   return (
@@ -178,120 +222,169 @@ export default function LiveChatWidget() {
       id="h2t-livechat-modal-root"
       className="fixed bottom-24 right-5 sm:right-6 z-50 transition-all duration-300"
     >
-      <div className="w-[360px] sm:w-[390px] h-[540px] max-h-[85vh] bg-white rounded-3xl shadow-2xl border border-stone-200 flex flex-col overflow-hidden animate-fade-in">
+      <div className="w-[360px] sm:w-[410px] h-[580px] max-h-[85vh] bg-white rounded-3xl shadow-2xl border border-stone-200 flex flex-col overflow-hidden animate-fade-in">
         {/* Header */}
-        <div className="bg-ink text-white px-5 py-4 flex items-center justify-between shrink-0 shadow-xs">
+        <div className="bg-ink text-white px-5 py-3.5 flex items-center justify-between shrink-0 shadow-xs">
           <div className="flex items-center gap-3">
             <div className="relative">
-              <div className="w-10 h-10 rounded-full bg-stone-700 flex items-center justify-center font-bold text-sand text-sm border border-stone-600">
-                H2T
+              <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-stone-800 to-stone-700 flex items-center justify-center font-bold text-sand text-sm border border-stone-600 shadow-xs">
+                ✨
               </div>
-              <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-ink"></span>
+              <span className="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-emerald-500 ring-2 ring-ink"></span>
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h3 className="text-white text-sm font-bold tracking-tight">
-                  H2T Chăm Sóc Khách Hàng
+                <h3 className="text-white text-sm font-bold tracking-tight flex items-center gap-1.5">
+                  <span>H2T AI Stylist</span>
+                  <span className="text-[10px] font-semibold uppercase px-1.5 py-0.2 rounded-full bg-sand/20 text-sand border border-sand/30">
+                    Gemini AI
+                  </span>
                 </h3>
               </div>
               <p className="text-[10px] text-stone-300 flex items-center gap-1.5">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-                <span>Trực tuyến • Tư vấn viên đang sẵn sàng</span>
+                <span>Tư vấn phong cách LifeWear & Tra cứu SP 24/7</span>
               </p>
             </div>
           </div>
-          <button
-            id="livechat-close-btn"
-            onClick={() => setIsOpen(false)}
-            className="w-8 h-8 rounded-full hover:bg-stone-800 text-stone-300 hover:text-white flex items-center justify-center transition cursor-pointer"
-            title="Đóng cửa sổ chat"
-          >
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth="2"
-                d="M6 18L18 6M6 6l12 12"
-              />
-            </svg>
-          </button>
+
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={handleClearChat}
+              className="w-8 h-8 rounded-full hover:bg-stone-800 text-stone-400 hover:text-white flex items-center justify-center transition cursor-pointer"
+              title="Làm mới cuộc trò chuyện"
+            >
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />
+              </svg>
+            </button>
+
+            <button
+              id="livechat-close-btn"
+              onClick={() => setIsOpen(false)}
+              className="w-8 h-8 rounded-full hover:bg-stone-800 text-stone-300 hover:text-white flex items-center justify-center transition cursor-pointer"
+              title="Đóng cửa sổ chat"
+            >
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
         </div>
 
         {/* Message Container */}
         <div
           id="livechat-messages-container"
-          className="flex-1 p-4 overflow-y-auto space-y-3 bg-stone-50/50"
+          className="flex-1 p-4 overflow-y-auto space-y-3.5 bg-stone-50/70"
         >
-          {messages.length === 0 ? (
-            <div className="text-center py-6">
-              <div className="w-12 h-12 rounded-full bg-stone-100 text-stone-400 flex items-center justify-center mx-auto mb-2 text-xl">
-                💬
+          {/* Welcome Message if empty */}
+          {messages.length === 0 && (
+            <div className="text-center py-6 px-4">
+              <div className="w-14 h-14 rounded-2xl bg-white shadow-xs border border-stone-200 text-sand flex items-center justify-center mx-auto mb-3 text-2xl">
+                ✨
               </div>
-              <p className="text-xs text-stone-500 font-medium">
-                Bắt đầu cuộc trò chuyện với H2T Store
+              <h4 className="text-sm font-bold text-ink mb-1">
+                H2T LifeWear AI Stylist xin chào!
+              </h4>
+              <p className="text-xs text-stone-600 leading-relaxed mb-4">
+                Em là trợ lý thời trang thông minh, hỗ trợ Anh/Chị phối đồ LifeWear tối giản và tra cứu toàn bộ sản phẩm tại H2T Store.
               </p>
-              <p className="text-[11px] text-stone-400 mt-1">
-                Đội ngũ CSKH sẽ phản hồi bạn trực tiếp tại đây.
-              </p>
-            </div>
-          ) : (
-            messages.map((m, idx) => {
-              const isMe = m.sender === 'customer';
-              const timeStr = formatMessageTime(m.createdAt);
-
-              return (
-                <div
-                  key={m.id || idx}
-                  className={`flex flex-col ${isMe ? 'items-end' : 'items-start'}`}
-                >
-                  <div
-                    className={`flex items-end gap-2 max-w-[85%] ${isMe ? 'flex-row-reverse' : 'flex-row'}`}
-                  >
-                    {!isMe && (
-                      <div className="w-6 h-6 rounded-full bg-ink text-sand text-[9px] font-bold flex items-center justify-center shrink-0">
-                        H2T
-                      </div>
-                    )}
-                    <div
-                      className={`p-3 rounded-2xl text-xs leading-relaxed shadow-2xs ${
-                        isMe
-                          ? 'bg-ink text-white rounded-br-xs'
-                          : 'bg-white border border-stone-200 text-stone-800 rounded-bl-xs'
-                      }`}
-                    >
-                      {m.messageText || m.text || ''}
-                    </div>
-                  </div>
-                  <span className="text-[9px] text-stone-400 mt-1 px-1 font-mono">{timeStr}</span>
+              <div className="p-3 bg-white rounded-2xl border border-stone-200/80 text-[11px] text-stone-500 text-left space-y-1.5 shadow-2xs">
+                <div className="font-semibold text-ink flex items-center gap-1.5">
+                  <span>💡</span>
+                  <span>Gợi ý những điều có thể hỏi em:</span>
                 </div>
-              );
-            })
+                <p>• <em>"Gợi ý outfit đi làm mùa hè lịch sự cho nam"</em></p>
+                <p>• <em>"Shop có áo polo chất Supima Cotton không?"</em></p>
+                <p>• <em>"Áo blazer phối với quần gì thì đẹp?"</em></p>
+                <p>• <em>"Cao 1m72 nặng 65kg mặc size gì vừa?"</em></p>
+              </div>
+            </div>
           )}
+
+          {/* List Messages */}
+          {messages.map((m, idx) => {
+            const isUser = m.role === 'user';
+            const timeStr = formatMessageTime(m.createdAt);
+
+            return (
+              <div
+                key={m.id || idx}
+                className={`flex flex-col ${isUser ? 'items-end' : 'items-start'} animate-in fade-in duration-200`}
+              >
+                <div
+                  className={`flex items-end gap-2 max-w-[88%] ${isUser ? 'flex-row-reverse' : 'flex-row'}`}
+                >
+                  {!isUser && (
+                    <div className="w-7 h-7 rounded-xl bg-gradient-to-tr from-stone-800 to-stone-700 text-sand text-[11px] font-bold flex items-center justify-center shrink-0 shadow-xs border border-stone-600">
+                      ✨
+                    </div>
+                  )}
+                  <div
+                    className={`p-3.5 rounded-2xl text-xs leading-relaxed shadow-2xs ${
+                      isUser
+                        ? 'bg-ink text-white rounded-br-xs'
+                        : 'bg-white border border-stone-200/90 text-stone-800 rounded-bl-xs'
+                    }`}
+                  >
+                    {renderMessageContent(m.content)}
+                  </div>
+                </div>
+                <span className="text-[9px] text-stone-400 mt-1 px-1 font-mono">{timeStr}</span>
+              </div>
+            );
+          })}
+
+          {/* AI Thinking Indicator */}
+          {isLoading && (
+            <div className="flex items-start gap-2 animate-in fade-in duration-150">
+              <div className="w-7 h-7 rounded-xl bg-gradient-to-tr from-stone-800 to-stone-700 text-sand text-[11px] font-bold flex items-center justify-center shrink-0 shadow-xs border border-stone-600">
+                ✨
+              </div>
+              <div className="p-3.5 rounded-2xl bg-white border border-stone-200 text-stone-500 rounded-bl-xs flex items-center gap-2 shadow-2xs">
+                <span className="text-xs">H2T AI đang suy nghĩ...</span>
+                <span className="flex items-center gap-1">
+                  <span className="w-1.5 h-1.5 rounded-full bg-sand animate-bounce" style={{ animationDelay: '0ms' }} />
+                  <span className="w-1.5 h-1.5 rounded-full bg-sand animate-bounce" style={{ animationDelay: '150ms' }} />
+                  <span className="w-1.5 h-1.5 rounded-full bg-sand animate-bounce" style={{ animationDelay: '300ms' }} />
+                </span>
+              </div>
+            </div>
+          )}
+
           <div ref={messagesEndRef} />
         </div>
 
-        {/* Quick Suggestion Chips */}
+        {/* Quick Action Suggestion Chips */}
         <div className="px-3 py-2 bg-white border-t border-stone-100 flex items-center gap-1.5 overflow-x-auto no-scrollbar text-[11px] shrink-0">
           <button
             type="button"
-            onClick={() => handleSendMessage('Tư vấn chọn size đồ')}
-            className="livechat-quick-chip whitespace-nowrap px-2.5 py-1 rounded-full bg-stone-100 hover:bg-stone-200 text-stone-700 transition cursor-pointer"
+            onClick={() => handleSendMessage('Gợi ý outfit đi làm phong cách LifeWear')}
+            className="whitespace-nowrap px-3 py-1.5 rounded-full bg-stone-100 hover:bg-stone-200 text-stone-700 font-medium transition cursor-pointer shrink-0"
           >
-            💬 Tư vấn chọn size đồ
+            👔 Phối đồ đi làm
           </button>
           <button
             type="button"
-            onClick={() => handleSendMessage('Kiểm tra đơn hàng')}
-            className="livechat-quick-chip whitespace-nowrap px-2.5 py-1 rounded-full bg-stone-100 hover:bg-stone-200 text-stone-700 transition cursor-pointer"
+            onClick={() => handleSendMessage('Shop có những mẫu áo thun & polo nào?')}
+            className="whitespace-nowrap px-3 py-1.5 rounded-full bg-stone-100 hover:bg-stone-200 text-stone-700 font-medium transition cursor-pointer shrink-0"
           >
-            📦 Kiểm tra đơn hàng
+            👕 Áo Thun & Polo
           </button>
           <button
             type="button"
-            onClick={() => handleSendMessage('Đổi trả 30 ngày')}
-            className="livechat-quick-chip whitespace-nowrap px-2.5 py-1 rounded-full bg-stone-100 hover:bg-stone-200 text-stone-700 transition cursor-pointer"
+            onClick={() => handleSendMessage('Tư vấn áo blazer phối với quần gì đẹp?')}
+            className="whitespace-nowrap px-3 py-1.5 rounded-full bg-stone-100 hover:bg-stone-200 text-stone-700 font-medium transition cursor-pointer shrink-0"
           >
-            🔄 Đổi trả 30 ngày
+            🧥 Phối Áo Blazer
+          </button>
+          <button
+            type="button"
+            onClick={() => handleSendMessage('Tư vấn chọn size theo chiều cao cân nặng')}
+            className="whitespace-nowrap px-3 py-1.5 rounded-full bg-stone-100 hover:bg-stone-200 text-stone-700 font-medium transition cursor-pointer shrink-0"
+          >
+            📏 Tư vấn chọn size
           </button>
         </div>
 
@@ -309,16 +402,22 @@ export default function LiveChatWidget() {
                 handleSendMessage();
               }
             }}
-            placeholder="Nhập tin nhắn cho H2T Support..."
+            placeholder="Hỏi H2T AI Stylist về phối đồ, sản phẩm..."
             className="flex-1 px-4 py-2.5 text-xs bg-stone-100 rounded-2xl border-none focus:ring-1 focus:ring-ink focus:bg-white text-ink transition placeholder-stone-400 outline-none"
             autoComplete="off"
+            disabled={isLoading}
           />
           <button
             type="button"
             id="livechat-send-btn"
             onClick={() => handleSendMessage()}
-            className="w-10 h-10 rounded-2xl bg-ink hover:bg-neutral-800 text-white flex items-center justify-center transition cursor-pointer shrink-0 shadow-xs"
-            title="Gửi tin nhắn"
+            disabled={isLoading || !inputValue.trim()}
+            className={`w-10 h-10 rounded-2xl flex items-center justify-center transition cursor-pointer shrink-0 shadow-xs ${
+              isLoading || !inputValue.trim()
+                ? 'bg-stone-200 text-stone-400 cursor-not-allowed'
+                : 'bg-ink hover:bg-neutral-800 text-white'
+            }`}
+            title="Gửi câu hỏi"
           >
             <svg className="w-4 h-4 transform rotate-90" fill="currentColor" viewBox="0 0 20 20">
               <path d="M10.894 2.553a1 1 0 00-1.788 0l-7 14a1 1 0 001.169 1.409l5-1.429A1 1 0 009 15.571V11a1 1 0 112 0v4.571a1 1 0 00.725.962l5 1.428a1 1 0 001.17-1.408l-7-14z" />

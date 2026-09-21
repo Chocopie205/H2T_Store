@@ -1,134 +1,15 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { productService, removeVietnameseTones } from '../../services/productService';
+import { categoryService } from '../../services/categoryService';
 import ProductCard from '../../components/ProductCard';
 import usePageMeta from '../../hooks/usePageMeta';
 
-// Cấu trúc danh mục đầy đủ đồng bộ từ Mega Menu
-const MENU_TAXONOMY = {
-  MEN: {
-    title: 'Thời Trang Nam',
-    groups: [
-      {
-        id: 'ao-nam',
-        name: 'Áo Nam',
-        items: [
-          { slug: 'ao-thun', name: 'Áo Thun & Polo' },
-          { slug: 'ao-so-mi', name: 'Áo Sơ Mi' },
-          { slug: 'ao-ni-hoodie', name: 'Áo Nỉ & Hoodie' },
-          { slug: 'ao-len-cardigan', name: 'Áo Len & Cardigan' },
-        ],
-      },
-      {
-        id: 'quan-nam',
-        name: 'Quần Nam',
-        items: [
-          { slug: 'quan-jean', name: 'Quần Jean & Denim' },
-          { slug: 'quan-kaki-chino', name: 'Quần Kaki & Quần Âu' },
-          { slug: 'quan-short', name: 'Quần Short' },
-          { slug: 'quan-jogger', name: 'Quần Jogger & Thể Thao' },
-        ],
-      },
-      {
-        id: 'ao-khoac-nam',
-        name: 'Áo Khoác Nam',
-        items: [
-          { slug: 'ao-khoac-gio', name: 'Áo Khoác Gió & Phao' },
-          { slug: 'blazer-vest', name: 'Áo Blazer & Vest' },
-          { slug: 'ao-bomber-denim', name: 'Áo Bomber & Khoác Bò' },
-        ],
-      },
-      {
-        id: 'mac-nha-the-thao-nam',
-        name: 'Mặc Nhà & Thể Thao',
-        items: [
-          { slug: 'do-mac-nha-pyjama', name: 'Đồ Mặc Nhà & Pyjama' },
-          { slug: 'do-the-thao', name: 'Đồ Thể Thao Nam' },
-          { slug: 'quan-boxer', name: 'Đồ Lót & Tất Vớ' },
-        ],
-      },
-    ],
-  },
-  WOMEN: {
-    title: 'Thời Trang Nữ',
-    groups: [
-      {
-        id: 'ao-dam-nu',
-        name: 'Áo & Đầm Nữ',
-        items: [
-          { slug: 'dam-lien', name: 'Đầm Liền & Chân Váy' },
-          { slug: 'ao-so-mi-nu', name: 'Áo Sơ Mi & Áo Kiểu' },
-          { slug: 'ao-thun-nu', name: 'Áo Thun & Croptop' },
-          { slug: 'ao-len-det-kim', name: 'Áo Len & Dệt Kim' },
-        ],
-      },
-      {
-        id: 'quan-nu',
-        name: 'Quần Nữ',
-        items: [
-          { slug: 'quan-jean-nu', name: 'Quần Jean Nữ' },
-          { slug: 'quan-tay-ong-suong', name: 'Quần Tây & Ống Rộng' },
-          { slug: 'quan-kaki-baggy', name: 'Quần Kaki & Baggy' },
-          { slug: 'quan-short-nu', name: 'Quần Short Nữ' },
-        ],
-      },
-      {
-        id: 'ao-khoac-nu',
-        name: 'Áo Khoác Nữ',
-        items: [
-          { slug: 'blazer-nu', name: 'Áo Blazer & Vest Nữ' },
-          { slug: 'cardigan-nu', name: 'Áo Khoác Cardigan' },
-          { slug: 'ao-khoac-phao-nu', name: 'Áo Khoác Gió & Phao' },
-        ],
-      },
-      {
-        id: 'mac-nha-noi-y-nu',
-        name: 'Mặc Nhà & Nội Y',
-        items: [
-          { slug: 'pyjama-nu', name: 'Đồ Mặc Nhà & Pyjama' },
-          { slug: 'do-tap-gym-yoga', name: 'Đồ Tập Gym & Yoga' },
-          { slug: 'ao-lot-bralette', name: 'Đồ Lót & Bralette' },
-        ],
-      },
-    ],
-  },
-  ACCESSORIES: {
-    title: 'Phụ Kiện Tối Giản',
-    groups: [
-      {
-        id: 'tui-balo',
-        name: 'Túi & Balo',
-        items: [
-          { slug: 'tui-tote-canvas', name: 'Túi Tote & Canvas' },
-          { slug: 'tui-deo-cheo', name: 'Túi Đeo Chéo Mini' },
-        ],
-      },
-      {
-        id: 'mu-non',
-        name: 'Mũ & Nón',
-        items: [
-          { slug: 'mu-luoi-trai', name: 'Mũ Lưỡi Trai Cotton' },
-          { slug: 'mu-bucket', name: 'Mũ Bucket Chống Nắng' },
-        ],
-      },
-      {
-        id: 'that-lung-vi',
-        name: 'Thắt Lưng & Ví',
-        items: [
-          { slug: 'that-lung-da', name: 'Thắt Lưng Da Thật' },
-          { slug: 'vi-da-nho-gon', name: 'Ví Da Gập Tối Giản' },
-        ],
-      },
-      {
-        id: 'giay-dep-vo',
-        name: 'Giày & Tất Vớ',
-        items: [
-          { slug: 'giay-sneaker', name: 'Giày Sneaker Canvas' },
-          { slug: 'tat-khang-khuan', name: 'Tất Vớ Khử Mùi Ag+' },
-        ],
-      },
-    ],
-  },
+// Cấu trúc danh mục động nạp từ CSDL SQLite qua API
+const INITIAL_MENU_TAXONOMY = {
+  MEN: { title: 'Thời Trang Nam', groups: [] },
+  WOMEN: { title: 'Thời Trang Nữ', groups: [] },
+  ACCESSORIES: { title: 'Phụ Kiện Tối Giản', groups: [] },
 };
 
 const PRICE_RANGES = [
@@ -201,6 +82,7 @@ export default function CatalogPage() {
 
   const [searchParams, setSearchParams] = useSearchParams();
   const [products, setProducts] = useState([]);
+  const [menuTaxonomy, setMenuTaxonomy] = useState(INITIAL_MENU_TAXONOMY);
   const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
   const [sort, setSort] = useState('newest');
   const [gridCols, setGridCols] = useState(4);
@@ -241,21 +123,60 @@ export default function CatalogPage() {
     return () => window.removeEventListener('h2t:products-changed', onProducts);
   }, []);
 
+  // Load dynamic category tree from backend API (SQLite)
+  useEffect(() => {
+    let isMounted = true;
+    const loadTaxonomy = (tree) => {
+      if (!isMounted || !Array.isArray(tree) || tree.length === 0) return;
+      const dynamicTaxonomy = {};
+      tree.forEach((root) => {
+        const gKey =
+          root.id === 'accessories' || root.gender === 'UNISEX'
+            ? 'ACCESSORIES'
+            : (root.gender || 'MEN').toUpperCase();
+
+        dynamicTaxonomy[gKey] = {
+          title: root.name,
+          groups: (root.groups || []).map((grp) => ({
+            id: grp.slug || grp.id,
+            name: grp.name,
+            items: (grp.items || []).map((item) => ({
+              id: item.id,
+              slug: item.slug,
+              name: item.name,
+            })),
+          })),
+        };
+      });
+      setMenuTaxonomy(dynamicTaxonomy);
+    };
+
+    categoryService.getCategoryTree().then(loadTaxonomy);
+    const onCatUpdate = (e) => {
+      if (e.detail?.tree) loadTaxonomy(e.detail.tree);
+    };
+    window.addEventListener('h2t:categories-updated', onCatUpdate);
+    return () => {
+      isMounted = false;
+      window.removeEventListener('h2t:categories-updated', onCatUpdate);
+    };
+  }, []);
+
   // Expand accordion for current group
   useEffect(() => {
     if (group !== 'ALL') {
       setExpandedGroups((prev) => new Set([...prev, group]));
     } else if (cat !== 'ALL') {
-      for (const genderData of Object.values(MENU_TAXONOMY)) {
-        for (const g of genderData.groups) {
-          if (g.items.some((it) => it.slug === cat)) {
+      for (const genderData of Object.values(menuTaxonomy)) {
+        for (const g of genderData.groups || []) {
+          if (g.items && g.items.some((it) => it.slug === cat)) {
             setExpandedGroups((prev) => new Set([...prev, g.id]));
             break;
           }
         }
       }
     }
-  }, [group, cat]);
+  }, [group, cat, menuTaxonomy]);
 
   // Helper to update URL params cleanly
   const updateParams = (updates) => {
@@ -270,9 +191,21 @@ export default function CatalogPage() {
   // Counting products
   const countProducts = (g, grp, c) => {
     return products.filter((p) => {
-      if (g && g !== 'ALL' && p.gender !== g) return false;
+      if (g && g !== 'ALL') {
+        const isGenderMatch =
+          p.gender === g ||
+          ((g === 'ACCESSORIES' || g === 'UNISEX') &&
+            (p.gender === 'ACCESSORIES' || p.gender === 'UNISEX'));
+        if (!isGenderMatch) return false;
+      }
       if (grp && grp !== 'ALL' && p.groupSlug !== grp) return false;
-      if (c && c !== 'ALL' && p.subCategory !== c) return false;
+      if (c && c !== 'ALL') {
+        const canonC = categoryService.getCanonicalSlug(c);
+        const canonP = categoryService.getCanonicalSlug(p.subCategory);
+        const match =
+          p.subCategory === c || canonP === canonC || p.categoryId === c || p.categoryId === canonC;
+        if (!match) return false;
+      }
       return true;
     }).length;
   };
@@ -281,9 +214,24 @@ export default function CatalogPage() {
   const filteredProducts = useMemo(() => {
     return products
       .filter((product) => {
-        if (gender !== 'ALL' && product.gender !== gender) return false;
+        if (gender !== 'ALL') {
+          const isGenderMatch =
+            product.gender === gender ||
+            ((gender === 'ACCESSORIES' || gender === 'UNISEX') &&
+              (product.gender === 'ACCESSORIES' || product.gender === 'UNISEX'));
+          if (!isGenderMatch) return false;
+        }
         if (group !== 'ALL' && product.groupSlug !== group) return false;
-        if (cat !== 'ALL' && product.subCategory !== cat) return false;
+        if (cat !== 'ALL') {
+          const canonCat = categoryService.getCanonicalSlug(cat);
+          const canonProd = categoryService.getCanonicalSlug(product.subCategory);
+          const match =
+            product.subCategory === cat ||
+            canonProd === canonCat ||
+            product.categoryId === cat ||
+            product.categoryId === canonCat;
+          if (!match) return false;
+        }
 
         if (gender !== 'ACCESSORIES' && selectedSize !== 'ALL') {
           const szList = Array.isArray(product.sizes)
@@ -376,9 +324,9 @@ export default function CatalogPage() {
     }
 
     if (cat !== 'ALL') {
-      for (const genderData of Object.values(MENU_TAXONOMY)) {
-        for (const grp of genderData.groups) {
-          const item = grp.items.find((i) => i.slug === cat);
+      for (const genderData of Object.values(menuTaxonomy)) {
+        for (const grp of genderData.groups || []) {
+          const item = (grp.items || []).find((i) => i.slug === cat);
           if (item) {
             return {
               title: `${item.name} (${
@@ -393,8 +341,8 @@ export default function CatalogPage() {
     }
 
     if (group !== 'ALL') {
-      for (const genderData of Object.values(MENU_TAXONOMY)) {
-        const grp = genderData.groups.find((g) => g.id === group);
+      for (const genderData of Object.values(menuTaxonomy)) {
+        const grp = (genderData.groups || []).find((g) => g.id === group);
         if (grp) {
           return {
             title: `${grp.name} (${
@@ -430,7 +378,7 @@ export default function CatalogPage() {
     }
 
     return { title, subtitle, itemName: '' };
-  }, [gender, group, cat, searchQuery]);
+  }, [gender, group, cat, searchQuery, menuTaxonomy]);
 
   // Toggle group accordion
   const toggleGroup = (groupId) => {
@@ -451,16 +399,16 @@ export default function CatalogPage() {
   const renderTree = () => {
     let taxonomiesToRender = [];
     if (gender === 'MEN') {
-      taxonomiesToRender = [{ key: 'MEN', ...MENU_TAXONOMY.MEN }];
+      taxonomiesToRender = [{ key: 'MEN', ...(menuTaxonomy.MEN || {}) }];
     } else if (gender === 'WOMEN') {
-      taxonomiesToRender = [{ key: 'WOMEN', ...MENU_TAXONOMY.WOMEN }];
+      taxonomiesToRender = [{ key: 'WOMEN', ...(menuTaxonomy.WOMEN || {}) }];
     } else if (gender === 'ACCESSORIES') {
-      taxonomiesToRender = [{ key: 'ACCESSORIES', ...MENU_TAXONOMY.ACCESSORIES }];
+      taxonomiesToRender = [{ key: 'ACCESSORIES', ...(menuTaxonomy.ACCESSORIES || {}) }];
     } else {
       taxonomiesToRender = [
-        { key: 'MEN', ...MENU_TAXONOMY.MEN },
-        { key: 'WOMEN', ...MENU_TAXONOMY.WOMEN },
-        { key: 'ACCESSORIES', ...MENU_TAXONOMY.ACCESSORIES },
+        { key: 'MEN', ...(menuTaxonomy.MEN || {}) },
+        { key: 'WOMEN', ...(menuTaxonomy.WOMEN || {}) },
+        { key: 'ACCESSORIES', ...(menuTaxonomy.ACCESSORIES || {}) },
       ];
     }
 

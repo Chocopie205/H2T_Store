@@ -6,6 +6,7 @@ import { cartService } from '../services/cartService.js';
 import { wishlistService } from '../services/wishlistService.js';
 import { showToast } from '../utils/toast.js';
 import { isUserAdmin } from '../utils/authHelpers.js';
+import { categoryService } from '../services/categoryService.js';
 
 export default function Header({ isSolidWhite = false }) {
   const navigate = useNavigate();
@@ -13,7 +14,14 @@ export default function Header({ isSolidWhite = false }) {
 
   const [isScrolled, setIsScrolled] = useState(false);
   const [isHoveredMega, setIsHoveredMega] = useState(false);
-  const [openDropdown, setOpenDropdown] = useState(null); // 'MEN' | 'WOMEN' | null
+  const [openDropdown, setOpenDropdown] = useState(null); // 'MEN' | 'WOMEN' | 'ACCESSORIES' | null
+
+  // Dynamic Categories for Mega Menu
+  const [menuGroups, setMenuGroups] = useState(() => ({
+    MEN: categoryService.getGroupedCategoriesSync('MEN'),
+    WOMEN: categoryService.getGroupedCategoriesSync('WOMEN'),
+    UNISEX: categoryService.getGroupedCategoriesSync('UNISEX'),
+  }));
 
   // User & Stats
   const [user, setUser] = useState(() => authService.getCurrentUser());
@@ -28,6 +36,7 @@ export default function Header({ isSolidWhite = false }) {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isMobileNamOpen, setIsMobileNamOpen] = useState(false);
   const [isMobileNuOpen, setIsMobileNuOpen] = useState(false);
+  const [isMobileAccOpen, setIsMobileAccOpen] = useState(false);
 
   // Search Desktop
   const [desktopSearchQuery, setDesktopSearchQuery] = useState('');
@@ -80,7 +89,58 @@ export default function Header({ isSolidWhite = false }) {
     };
   }, []);
 
-  // Click outside to close search suggestions and account menu
+  // Fetch dynamic categories from SQLite via backend API
+  useEffect(() => {
+    let isMounted = true;
+    const updateGroups = () => {
+      if (isMounted) {
+        setMenuGroups({
+          MEN: categoryService.getGroupedCategoriesSync('MEN'),
+          WOMEN: categoryService.getGroupedCategoriesSync('WOMEN'),
+          UNISEX: categoryService.getGroupedCategoriesSync('UNISEX'),
+        });
+      }
+    };
+
+    categoryService.getCategoryTree().then(updateGroups);
+    window.addEventListener('h2t:categories-updated', updateGroups);
+
+    return () => {
+      isMounted = false;
+      window.removeEventListener('h2t:categories-updated', updateGroups);
+    };
+  }, []);
+
+  const isClosedRef = useRef(false);
+  const closeTimerRef = useRef(null);
+
+  const closeMegaMenu = () => {
+    isClosedRef.current = true;
+    setOpenDropdown(null);
+    setIsHoveredMega(false);
+    if (document.activeElement && typeof document.activeElement.blur === 'function') {
+      document.activeElement.blur();
+    }
+    if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
+    closeTimerRef.current = setTimeout(() => {
+      isClosedRef.current = false;
+    }, 400);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
+    };
+  }, []);
+
+  // Tự động đóng hoàn toàn Mega Menu, Mobile Menu, Search Suggestions khi URL hoặc tham số chuyển trang thay đổi
+  useEffect(() => {
+    closeMegaMenu();
+    setIsMobileMenuOpen(false);
+    setIsSearchSuggestionsOpen(false);
+  }, [location.pathname, location.search]);
+
+  // Click outside to close search suggestions, account menu, and mega dropdown
   useEffect(() => {
     const handleClickOutside = (e) => {
       if (searchWrapperRef.current && !searchWrapperRef.current.contains(e.target)) {
@@ -89,9 +149,25 @@ export default function Header({ isSolidWhite = false }) {
       if (accountRef.current && !accountRef.current.contains(e.target)) {
         setIsAccountMenuOpen(false);
       }
+      const headerEl = document.getElementById('site-header');
+      if (headerEl && !headerEl.contains(e.target)) {
+        closeMegaMenu();
+      }
     };
+
+    const handleMouseMove = (e) => {
+      const headerEl = document.getElementById('site-header');
+      if (headerEl && !headerEl.contains(e.target)) {
+        isClosedRef.current = false;
+      }
+    };
+
     document.addEventListener('click', handleClickOutside);
-    return () => document.removeEventListener('click', handleClickOutside);
+    window.addEventListener('mousemove', handleMouseMove, { passive: true });
+    return () => {
+      document.removeEventListener('click', handleClickOutside);
+      window.removeEventListener('mousemove', handleMouseMove);
+    };
   }, []);
 
   // Handle mobile menu body scroll lock
@@ -186,6 +262,11 @@ export default function Header({ isSolidWhite = false }) {
               <nav
                 id="header-nav"
                 className="hidden lg:flex items-center gap-7 text-xs sm:text-[13px] font-medium tracking-wider uppercase h-full"
+                onMouseLeave={() => {
+                  isClosedRef.current = false;
+                  setIsHoveredMega(false);
+                  setOpenDropdown(null);
+                }}
               >
                 {/* 1. NAM Menu Item with Mega Dropdown */}
                 <div
@@ -193,6 +274,7 @@ export default function Header({ isSolidWhite = false }) {
                     openDropdown === 'MEN' ? 'is-open' : ''
                   }`}
                   onMouseEnter={() => {
+                    if (isClosedRef.current) return;
                     setIsHoveredMega(true);
                     setOpenDropdown('MEN');
                   }}
@@ -201,10 +283,16 @@ export default function Header({ isSolidWhite = false }) {
                     setOpenDropdown(null);
                   }}
                 >
-                  <Link to="/catalog?gender=MEN" className={navItemTextClass}>
+                  <Link
+                    to="/catalog?gender=MEN"
+                    onClick={closeMegaMenu}
+                    className={navItemTextClass}
+                  >
                     <span className="font-semibold">NAM</span>
                     <svg
-                      className="w-3 h-3 transition-transform duration-300 group-hover:rotate-180 opacity-70"
+                      className={`w-3 h-3 transition-transform duration-300 opacity-70 ${
+                        openDropdown === 'MEN' ? 'rotate-180' : ''
+                      }`}
                       fill="none"
                       stroke="currentColor"
                       viewBox="0 0 24 24"
@@ -223,166 +311,42 @@ export default function Header({ isSolidWhite = false }) {
                     className={`mega-dropdown fixed left-0 right-0 top-16 sm:top-20 bg-white text-ink border-t border-b border-subtle shadow-xl transition-all duration-200 z-50 ${
                       openDropdown === 'MEN'
                         ? 'visible opacity-100 pointer-events-auto'
-                        : 'invisible opacity-0 pointer-events-none'
+                        : 'hidden invisible opacity-0 pointer-events-none'
                     }`}
                   >
                     <div className="max-w-5xl mx-auto px-6 sm:px-8 py-6">
                       <div className="grid grid-cols-4 gap-8 text-left">
-                        {/* Col 1: Áo Nam */}
-                        <div>
-                          <h3 className="text-xs font-bold uppercase tracking-wider text-ink pb-2 mb-3 border-b border-subtle">
-                            Áo Nam
-                          </h3>
-                          <ul className="space-y-2 text-xs text-stone normal-case">
-                            <li>
-                              <Link
-                                to="/catalog?gender=MEN&cat=ao-thun"
-                                className="hover:text-ink transition block"
-                              >
-                                Áo Thun &amp; Polo
-                              </Link>
-                            </li>
-                            <li>
-                              <Link
-                                to="/catalog?gender=MEN&cat=ao-so-mi"
-                                className="hover:text-ink transition block"
-                              >
-                                Áo Sơ Mi
-                              </Link>
-                            </li>
-                            <li>
-                              <Link
-                                to="/catalog?gender=MEN&cat=ao-ni-hoodie"
-                                className="hover:text-ink transition block"
-                              >
-                                Áo Nỉ &amp; Hoodie
-                              </Link>
-                            </li>
-                            <li>
-                              <Link
-                                to="/catalog?gender=MEN&cat=ao-len-cardigan"
-                                className="hover:text-ink transition block"
-                              >
-                                Áo Len &amp; Cardigan
-                              </Link>
-                            </li>
-                          </ul>
-                        </div>
-
-                        {/* Col 2: Quần Nam */}
-                        <div>
-                          <h3 className="text-xs font-bold uppercase tracking-wider text-ink pb-2 mb-3 border-b border-subtle">
-                            Quần Nam
-                          </h3>
-                          <ul className="space-y-2 text-xs text-stone normal-case">
-                            <li>
-                              <Link
-                                to="/catalog?gender=MEN&cat=quan-jean"
-                                className="hover:text-ink transition block"
-                              >
-                                Quần Jean &amp; Denim
-                              </Link>
-                            </li>
-                            <li>
-                              <Link
-                                to="/catalog?gender=MEN&cat=quan-kaki-chino"
-                                className="hover:text-ink transition block"
-                              >
-                                Quần Kaki &amp; Quần Âu
-                              </Link>
-                            </li>
-                            <li>
-                              <Link
-                                to="/catalog?gender=MEN&cat=quan-short"
-                                className="hover:text-ink transition block"
-                              >
-                                Quần Short
-                              </Link>
-                            </li>
-                            <li>
-                              <Link
-                                to="/catalog?gender=MEN&cat=quan-jogger"
-                                className="hover:text-ink transition block"
-                              >
-                                Quần Jogger &amp; Thể Thao
-                              </Link>
-                            </li>
-                          </ul>
-                        </div>
-
-                        {/* Col 3: Áo Khoác Nam */}
-                        <div>
-                          <h3 className="text-xs font-bold uppercase tracking-wider text-ink pb-2 mb-3 border-b border-subtle">
-                            Áo Khoác Nam
-                          </h3>
-                          <ul className="space-y-2 text-xs text-stone normal-case">
-                            <li>
-                              <Link
-                                to="/catalog?gender=MEN&cat=ao-khoac-gio"
-                                className="hover:text-ink transition block"
-                              >
-                                Áo Khoác Gió &amp; Phao
-                              </Link>
-                            </li>
-                            <li>
-                              <Link
-                                to="/catalog?gender=MEN&cat=blazer-vest"
-                                className="hover:text-ink transition block"
-                              >
-                                Áo Blazer &amp; Vest
-                              </Link>
-                            </li>
-                            <li>
-                              <Link
-                                to="/catalog?gender=MEN&cat=ao-bomber-denim"
-                                className="hover:text-ink transition block"
-                              >
-                                Áo Bomber &amp; Khoác Bò
-                              </Link>
-                            </li>
-                          </ul>
-                        </div>
-
-                        {/* Col 4: Mặc Nhà & Thể Thao */}
-                        <div>
-                          <h3 className="text-xs font-bold uppercase tracking-wider text-ink pb-2 mb-3 border-b border-subtle">
-                            Mặc Nhà &amp; Thể Thao
-                          </h3>
-                          <ul className="space-y-2 text-xs text-stone normal-case">
-                            <li>
-                              <Link
-                                to="/catalog?gender=MEN&cat=do-mac-nha-pyjama"
-                                className="hover:text-ink transition block"
-                              >
-                                Đồ Mặc Nhà &amp; Pyjama
-                              </Link>
-                            </li>
-                            <li>
-                              <Link
-                                to="/catalog?gender=MEN&cat=do-the-thao"
-                                className="hover:text-ink transition block"
-                              >
-                                Đồ Thể Thao Nam
-                              </Link>
-                            </li>
-                            <li>
-                              <Link
-                                to="/catalog?gender=MEN&cat=quan-boxer"
-                                className="hover:text-ink transition block"
-                              >
-                                Đồ Lót &amp; Tất Vớ
-                              </Link>
-                            </li>
-                            <li className="pt-2">
-                              <Link
-                                to="/catalog?gender=MEN"
-                                className="text-ink font-semibold hover:underline block"
-                              >
-                                Xem tất cả đồ Nam &rarr;
-                              </Link>
-                            </li>
-                          </ul>
-                        </div>
+                        {Object.entries(menuGroups.MEN).map(([groupName, items], idx, arr) => (
+                          <div key={groupName}>
+                            <h3 className="text-xs font-bold uppercase tracking-wider text-ink pb-2 mb-3 border-b border-subtle">
+                              {groupName}
+                            </h3>
+                            <ul className="space-y-2 text-xs text-stone normal-case">
+                              {items.map((it) => (
+                                <li key={it.id || it.slug}>
+                                  <Link
+                                    to={`/catalog?gender=MEN&cat=${it.slug}`}
+                                    onClick={closeMegaMenu}
+                                    className="hover:text-ink transition block"
+                                  >
+                                    {it.name}
+                                  </Link>
+                                </li>
+                              ))}
+                              {idx === arr.length - 1 && (
+                                <li className="pt-2">
+                                  <Link
+                                    to="/catalog?gender=MEN"
+                                    onClick={closeMegaMenu}
+                                    className="text-ink font-semibold hover:underline block"
+                                  >
+                                    Xem tất cả đồ Nam &rarr;
+                                  </Link>
+                                </li>
+                              )}
+                            </ul>
+                          </div>
+                        ))}
                       </div>
                     </div>
                   </div>
@@ -394,6 +358,7 @@ export default function Header({ isSolidWhite = false }) {
                     openDropdown === 'WOMEN' ? 'is-open' : ''
                   }`}
                   onMouseEnter={() => {
+                    if (isClosedRef.current) return;
                     setIsHoveredMega(true);
                     setOpenDropdown('WOMEN');
                   }}
@@ -402,10 +367,16 @@ export default function Header({ isSolidWhite = false }) {
                     setOpenDropdown(null);
                   }}
                 >
-                  <Link to="/catalog?gender=WOMEN" className={navItemTextClass}>
+                  <Link
+                    to="/catalog?gender=WOMEN"
+                    onClick={closeMegaMenu}
+                    className={navItemTextClass}
+                  >
                     <span className="font-semibold">NỮ</span>
                     <svg
-                      className="w-3 h-3 transition-transform duration-300 group-hover:rotate-180 opacity-70"
+                      className={`w-3 h-3 transition-transform duration-300 opacity-70 ${
+                        openDropdown === 'WOMEN' ? 'rotate-180' : ''
+                      }`}
                       fill="none"
                       stroke="currentColor"
                       viewBox="0 0 24 24"
@@ -424,184 +395,135 @@ export default function Header({ isSolidWhite = false }) {
                     className={`mega-dropdown fixed left-0 right-0 top-16 sm:top-20 bg-white text-ink border-t border-b border-subtle shadow-xl transition-all duration-200 z-50 ${
                       openDropdown === 'WOMEN'
                         ? 'visible opacity-100 pointer-events-auto'
-                        : 'invisible opacity-0 pointer-events-none'
+                        : 'hidden invisible opacity-0 pointer-events-none'
                     }`}
                   >
                     <div className="max-w-5xl mx-auto px-6 sm:px-8 py-6">
                       <div className="grid grid-cols-4 gap-8 text-left">
-                        {/* Col 1: Áo & Đầm Nữ */}
-                        <div>
-                          <h3 className="text-xs font-bold uppercase tracking-wider text-ink pb-2 mb-3 border-b border-subtle">
-                            Áo &amp; Đầm Nữ
-                          </h3>
-                          <ul className="space-y-2 text-xs text-stone normal-case">
-                            <li>
-                              <Link
-                                to="/catalog?gender=WOMEN&cat=dam-lien"
-                                className="hover:text-ink transition block"
-                              >
-                                Đầm Liền &amp; Chân Váy
-                              </Link>
-                            </li>
-                            <li>
-                              <Link
-                                to="/catalog?gender=WOMEN&cat=ao-so-mi-nu"
-                                className="hover:text-ink transition block"
-                              >
-                                Áo Sơ Mi &amp; Áo Kiểu
-                              </Link>
-                            </li>
-                            <li>
-                              <Link
-                                to="/catalog?gender=WOMEN&cat=ao-thun-nu"
-                                className="hover:text-ink transition block"
-                              >
-                                Áo Thun &amp; Croptop
-                              </Link>
-                            </li>
-                            <li>
-                              <Link
-                                to="/catalog?gender=WOMEN&cat=ao-len-det-kim"
-                                className="hover:text-ink transition block"
-                              >
-                                Áo Len &amp; Dệt Kim
-                              </Link>
-                            </li>
-                          </ul>
-                        </div>
-
-                        {/* Col 2: Quần Nữ */}
-                        <div>
-                          <h3 className="text-xs font-bold uppercase tracking-wider text-ink pb-2 mb-3 border-b border-subtle">
-                            Quần Nữ
-                          </h3>
-                          <ul className="space-y-2 text-xs text-stone normal-case">
-                            <li>
-                              <Link
-                                to="/catalog?gender=WOMEN&cat=quan-jean-nu"
-                                className="hover:text-ink transition block"
-                              >
-                                Quần Jean Nữ
-                              </Link>
-                            </li>
-                            <li>
-                              <Link
-                                to="/catalog?gender=WOMEN&cat=quan-tay-ong-suong"
-                                className="hover:text-ink transition block"
-                              >
-                                Quần Tây &amp; Ống Rộng
-                              </Link>
-                            </li>
-                            <li>
-                              <Link
-                                to="/catalog?gender=WOMEN&cat=quan-kaki-baggy"
-                                className="hover:text-ink transition block"
-                              >
-                                Quần Kaki &amp; Baggy
-                              </Link>
-                            </li>
-                            <li>
-                              <Link
-                                to="/catalog?gender=WOMEN&cat=quan-short-nu"
-                                className="hover:text-ink transition block"
-                              >
-                                Quần Short Nữ
-                              </Link>
-                            </li>
-                          </ul>
-                        </div>
-
-                        {/* Col 3: Áo Khoác Nữ */}
-                        <div>
-                          <h3 className="text-xs font-bold uppercase tracking-wider text-ink pb-2 mb-3 border-b border-subtle">
-                            Áo Khoác Nữ
-                          </h3>
-                          <ul className="space-y-2 text-xs text-stone normal-case">
-                            <li>
-                              <Link
-                                to="/catalog?gender=WOMEN&cat=blazer-nu"
-                                className="hover:text-ink transition block"
-                              >
-                                Áo Blazer &amp; Vest Nữ
-                              </Link>
-                            </li>
-                            <li>
-                              <Link
-                                to="/catalog?gender=WOMEN&cat=cardigan-nu"
-                                className="hover:text-ink transition block"
-                              >
-                                Áo Khoác Cardigan
-                              </Link>
-                            </li>
-                            <li>
-                              <Link
-                                to="/catalog?gender=WOMEN&cat=ao-khoac-phao-nu"
-                                className="hover:text-ink transition block"
-                              >
-                                Áo Khoác Gió &amp; Phao
-                              </Link>
-                            </li>
-                          </ul>
-                        </div>
-
-                        {/* Col 4: Mặc Nhà & Nội Y */}
-                        <div>
-                          <h3 className="text-xs font-bold uppercase tracking-wider text-ink pb-2 mb-3 border-b border-subtle">
-                            Mặc Nhà &amp; Nội Y
-                          </h3>
-                          <ul className="space-y-2 text-xs text-stone normal-case">
-                            <li>
-                              <Link
-                                to="/catalog?gender=WOMEN&cat=pyjama-nu"
-                                className="hover:text-ink transition block"
-                              >
-                                Đồ Mặc Nhà &amp; Pyjama
-                              </Link>
-                            </li>
-                            <li>
-                              <Link
-                                to="/catalog?gender=WOMEN&cat=do-tap-gym-yoga"
-                                className="hover:text-ink transition block"
-                              >
-                                Đồ Tập Gym &amp; Yoga
-                              </Link>
-                            </li>
-                            <li>
-                              <Link
-                                to="/catalog?gender=WOMEN&cat=ao-lot-bralette"
-                                className="hover:text-ink transition block"
-                              >
-                                Đồ Lót &amp; Bralette
-                              </Link>
-                            </li>
-                            <li className="pt-2">
-                              <Link
-                                to="/catalog?gender=WOMEN"
-                                className="text-ink font-semibold hover:underline block"
-                              >
-                                Xem tất cả đồ Nữ &rarr;
-                              </Link>
-                            </li>
-                          </ul>
-                        </div>
+                        {Object.entries(menuGroups.WOMEN).map(([groupName, items], idx, arr) => (
+                          <div key={groupName}>
+                            <h3 className="text-xs font-bold uppercase tracking-wider text-ink pb-2 mb-3 border-b border-subtle">
+                              {groupName}
+                            </h3>
+                            <ul className="space-y-2 text-xs text-stone normal-case">
+                              {items.map((it) => (
+                                <li key={it.id || it.slug}>
+                                  <Link
+                                    to={`/catalog?gender=WOMEN&cat=${it.slug}`}
+                                    onClick={closeMegaMenu}
+                                    className="hover:text-ink transition block"
+                                  >
+                                    {it.name}
+                                  </Link>
+                                </li>
+                              ))}
+                              {idx === arr.length - 1 && (
+                                <li className="pt-2">
+                                  <Link
+                                    to="/catalog?gender=WOMEN"
+                                    onClick={closeMegaMenu}
+                                    className="text-ink font-semibold hover:underline block"
+                                  >
+                                    Xem tất cả đồ Nữ &rarr;
+                                  </Link>
+                                </li>
+                              )}
+                            </ul>
+                          </div>
+                        ))}
                       </div>
                     </div>
                   </div>
                 </div>
 
-                {/* 3. PHỤ KIỆN */}
-                <Link
-                  to="/catalog?category=phu-kien"
-                  className={`nav-item hover:opacity-80 transition py-2 ${
-                    shouldBeWhite ? 'text-ink' : 'text-white'
+                {/* 3. PHỤ KIỆN Menu Item with Mega Dropdown */}
+                <div
+                  className={`nav-dropdown-item group h-full flex items-center ${
+                    openDropdown === 'ACCESSORIES' ? 'is-open' : ''
                   }`}
+                  onMouseEnter={() => {
+                    if (isClosedRef.current) return;
+                    setIsHoveredMega(true);
+                    setOpenDropdown('ACCESSORIES');
+                  }}
+                  onMouseLeave={() => {
+                    setIsHoveredMega(false);
+                    setOpenDropdown(null);
+                  }}
                 >
-                  PHỤ KIỆN
-                </Link>
+                  <Link
+                    to="/catalog?category=phu-kien"
+                    onClick={closeMegaMenu}
+                    className={navItemTextClass}
+                  >
+                    <span className="font-semibold">PHỤ KIỆN</span>
+                    <svg
+                      className={`w-3 h-3 transition-transform duration-300 opacity-70 ${
+                        openDropdown === 'ACCESSORIES' ? 'rotate-180' : ''
+                      }`}
+                      fill="none"
+                      stroke="currentColor"
+                      viewBox="0 0 24 24"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth="2"
+                        d="M19 9l-7 7-7-7"
+                      />
+                    </svg>
+                  </Link>
+
+                  {/* Mega Dropdown Panel for PHỤ KIỆN */}
+                  <div
+                    className={`mega-dropdown fixed left-0 right-0 top-16 sm:top-20 bg-white text-ink border-t border-b border-subtle shadow-xl transition-all duration-200 z-50 ${
+                      openDropdown === 'ACCESSORIES'
+                        ? 'visible opacity-100 pointer-events-auto'
+                        : 'hidden invisible opacity-0 pointer-events-none'
+                    }`}
+                  >
+                    <div className="max-w-5xl mx-auto px-6 sm:px-8 py-6">
+                      <div className="grid grid-cols-4 gap-8 text-left">
+                        {Object.entries(menuGroups.UNISEX).map(([groupName, items], idx, arr) => (
+                          <div key={groupName}>
+                            <h3 className="text-xs font-bold uppercase tracking-wider text-ink pb-2 mb-3 border-b border-subtle">
+                              {groupName}
+                            </h3>
+                            <ul className="space-y-2 text-xs text-stone normal-case">
+                              {items.map((it) => (
+                                <li key={it.id || it.slug}>
+                                  <Link
+                                    to={`/catalog?category=phu-kien&cat=${it.slug}`}
+                                    onClick={closeMegaMenu}
+                                    className="hover:text-ink transition block"
+                                  >
+                                    {it.name}
+                                  </Link>
+                                </li>
+                              ))}
+                              {idx === arr.length - 1 && (
+                                <li className="pt-2">
+                                  <Link
+                                    to="/catalog?category=phu-kien"
+                                    onClick={closeMegaMenu}
+                                    className="text-ink font-semibold hover:underline block"
+                                  >
+                                    Xem tất cả Phụ kiện &rarr;
+                                  </Link>
+                                </li>
+                              )}
+                            </ul>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                </div>
 
                 {/* 4. VỀ H2T */}
                 <Link
                   to="/about"
+                  onClick={closeMegaMenu}
                   className={`nav-item hover:opacity-80 transition py-2 ${
                     shouldBeWhite ? 'text-ink' : 'text-neutral-200'
                   } ${isAboutPage ? 'font-semibold border-b-2 border-ink' : ''}`}
@@ -1306,160 +1228,26 @@ export default function Header({ isSolidWhite = false }) {
               id="mobile-nam-content"
               className={`${isMobileNamOpen ? '' : 'hidden'} pl-2 pt-2 space-y-3 text-xs`}
             >
-              <div>
-                <span className="font-semibold text-ink block mb-1 uppercase tracking-wider text-[11px] text-sand">
-                  Áo Nam
-                </span>
-                <ul className="space-y-1 text-stone pl-2">
-                  <li>
-                    <Link
-                      to="/catalog?gender=MEN&cat=ao-thun"
-                      onClick={() => setIsMobileMenuOpen(false)}
-                      className="block py-0.5 hover:text-ink"
-                    >
-                      Áo Thun &amp; Polo
-                    </Link>
-                  </li>
-                  <li>
-                    <Link
-                      to="/catalog?gender=MEN&cat=ao-so-mi"
-                      onClick={() => setIsMobileMenuOpen(false)}
-                      className="block py-0.5 hover:text-ink"
-                    >
-                      Áo Sơ Mi
-                    </Link>
-                  </li>
-                  <li>
-                    <Link
-                      to="/catalog?gender=MEN&cat=ao-ni-hoodie"
-                      onClick={() => setIsMobileMenuOpen(false)}
-                      className="block py-0.5 hover:text-ink"
-                    >
-                      Áo Nỉ &amp; Hoodie
-                    </Link>
-                  </li>
-                  <li>
-                    <Link
-                      to="/catalog?gender=MEN&cat=ao-len-cardigan"
-                      onClick={() => setIsMobileMenuOpen(false)}
-                      className="block py-0.5 hover:text-ink"
-                    >
-                      Áo Len &amp; Cardigan
-                    </Link>
-                  </li>
-                </ul>
-              </div>
-              <div>
-                <span className="font-semibold text-ink block mb-1 uppercase tracking-wider text-[11px] text-sand">
-                  Quần Nam
-                </span>
-                <ul className="space-y-1 text-stone pl-2">
-                  <li>
-                    <Link
-                      to="/catalog?gender=MEN&cat=quan-jean"
-                      onClick={() => setIsMobileMenuOpen(false)}
-                      className="block py-0.5 hover:text-ink"
-                    >
-                      Quần Jean &amp; Denim
-                    </Link>
-                  </li>
-                  <li>
-                    <Link
-                      to="/catalog?gender=MEN&cat=quan-kaki-chino"
-                      onClick={() => setIsMobileMenuOpen(false)}
-                      className="block py-0.5 hover:text-ink"
-                    >
-                      Quần Kaki &amp; Quần Âu
-                    </Link>
-                  </li>
-                  <li>
-                    <Link
-                      to="/catalog?gender=MEN&cat=quan-short"
-                      onClick={() => setIsMobileMenuOpen(false)}
-                      className="block py-0.5 hover:text-ink"
-                    >
-                      Quần Short
-                    </Link>
-                  </li>
-                  <li>
-                    <Link
-                      to="/catalog?gender=MEN&cat=quan-jogger"
-                      onClick={() => setIsMobileMenuOpen(false)}
-                      className="block py-0.5 hover:text-ink"
-                    >
-                      Quần Jogger &amp; Thể Thao
-                    </Link>
-                  </li>
-                </ul>
-              </div>
-              <div>
-                <span className="font-semibold text-ink block mb-1 uppercase tracking-wider text-[11px] text-sand">
-                  Áo Khoác Nam
-                </span>
-                <ul className="space-y-1 text-stone pl-2">
-                  <li>
-                    <Link
-                      to="/catalog?gender=MEN&cat=ao-khoac-gio"
-                      onClick={() => setIsMobileMenuOpen(false)}
-                      className="block py-0.5 hover:text-ink"
-                    >
-                      Áo Khoác Gió &amp; Phao
-                    </Link>
-                  </li>
-                  <li>
-                    <Link
-                      to="/catalog?gender=MEN&cat=blazer-vest"
-                      onClick={() => setIsMobileMenuOpen(false)}
-                      className="block py-0.5 hover:text-ink"
-                    >
-                      Áo Blazer &amp; Vest
-                    </Link>
-                  </li>
-                  <li>
-                    <Link
-                      to="/catalog?gender=MEN&cat=ao-bomber-denim"
-                      onClick={() => setIsMobileMenuOpen(false)}
-                      className="block py-0.5 hover:text-ink"
-                    >
-                      Áo Bomber &amp; Khoác Bò
-                    </Link>
-                  </li>
-                </ul>
-              </div>
-              <div>
-                <span className="font-semibold text-ink block mb-1 uppercase tracking-wider text-[11px] text-sand">
-                  Mặc Nhà &amp; Thể Thao
-                </span>
-                <ul className="space-y-1 text-stone pl-2">
-                  <li>
-                    <Link
-                      to="/catalog?gender=MEN&cat=do-mac-nha-pyjama"
-                      onClick={() => setIsMobileMenuOpen(false)}
-                      className="block py-0.5 hover:text-ink"
-                    >
-                      Đồ Mặc Nhà &amp; Pyjama
-                    </Link>
-                  </li>
-                  <li>
-                    <Link
-                      to="/catalog?gender=MEN&cat=do-the-thao"
-                      onClick={() => setIsMobileMenuOpen(false)}
-                      className="block py-0.5 hover:text-ink"
-                    >
-                      Đồ Thể Thao
-                    </Link>
-                  </li>
-                  <li>
-                    <Link
-                      to="/catalog?gender=MEN&cat=quan-boxer"
-                      onClick={() => setIsMobileMenuOpen(false)}
-                      className="block py-0.5 hover:text-ink"
-                    >
-                      Đồ Lót &amp; Tất Vớ
-                    </Link>
-                  </li>
-                </ul>
-              </div>
+              {Object.entries(menuGroups.MEN).map(([groupName, items]) => (
+                <div key={groupName}>
+                  <span className="font-semibold text-ink block mb-1 uppercase tracking-wider text-[11px] text-sand">
+                    {groupName}
+                  </span>
+                  <ul className="space-y-1 text-stone pl-2">
+                    {items.map((it) => (
+                      <li key={it.id || it.slug}>
+                        <Link
+                          to={`/catalog?gender=MEN&cat=${it.slug}`}
+                          onClick={() => setIsMobileMenuOpen(false)}
+                          className="block py-0.5 hover:text-ink"
+                        >
+                          {it.name}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
               <Link
                 to="/catalog?gender=MEN"
                 onClick={() => setIsMobileMenuOpen(false)}
@@ -1499,160 +1287,26 @@ export default function Header({ isSolidWhite = false }) {
               id="mobile-nu-content"
               className={`${isMobileNuOpen ? '' : 'hidden'} pl-2 pt-2 space-y-3 text-xs`}
             >
-              <div>
-                <span className="font-semibold text-ink block mb-1 uppercase tracking-wider text-[11px] text-sand">
-                  Áo &amp; Đầm Nữ
-                </span>
-                <ul className="space-y-1 text-stone pl-2">
-                  <li>
-                    <Link
-                      to="/catalog?gender=WOMEN&cat=dam-lien"
-                      onClick={() => setIsMobileMenuOpen(false)}
-                      className="block py-0.5 hover:text-ink"
-                    >
-                      Đầm Liền &amp; Chân Váy
-                    </Link>
-                  </li>
-                  <li>
-                    <Link
-                      to="/catalog?gender=WOMEN&cat=ao-so-mi-nu"
-                      onClick={() => setIsMobileMenuOpen(false)}
-                      className="block py-0.5 hover:text-ink"
-                    >
-                      Áo Sơ Mi &amp; Áo Kiểu
-                    </Link>
-                  </li>
-                  <li>
-                    <Link
-                      to="/catalog?gender=WOMEN&cat=ao-thun-nu"
-                      onClick={() => setIsMobileMenuOpen(false)}
-                      className="block py-0.5 hover:text-ink"
-                    >
-                      Áo Thun &amp; Croptop
-                    </Link>
-                  </li>
-                  <li>
-                    <Link
-                      to="/catalog?gender=WOMEN&cat=ao-len-det-kim"
-                      onClick={() => setIsMobileMenuOpen(false)}
-                      className="block py-0.5 hover:text-ink"
-                    >
-                      Áo Len &amp; Dệt Kim
-                    </Link>
-                  </li>
-                </ul>
-              </div>
-              <div>
-                <span className="font-semibold text-ink block mb-1 uppercase tracking-wider text-[11px] text-sand">
-                  Quần Nữ
-                </span>
-                <ul className="space-y-1 text-stone pl-2">
-                  <li>
-                    <Link
-                      to="/catalog?gender=WOMEN&cat=quan-jean-nu"
-                      onClick={() => setIsMobileMenuOpen(false)}
-                      className="block py-0.5 hover:text-ink"
-                    >
-                      Quần Jean Nữ
-                    </Link>
-                  </li>
-                  <li>
-                    <Link
-                      to="/catalog?gender=WOMEN&cat=quan-tay-ong-suong"
-                      onClick={() => setIsMobileMenuOpen(false)}
-                      className="block py-0.5 hover:text-ink"
-                    >
-                      Quần Tây &amp; Ống Rộng
-                    </Link>
-                  </li>
-                  <li>
-                    <Link
-                      to="/catalog?gender=WOMEN&cat=quan-kaki-baggy"
-                      onClick={() => setIsMobileMenuOpen(false)}
-                      className="block py-0.5 hover:text-ink"
-                    >
-                      Quần Kaki &amp; Baggy
-                    </Link>
-                  </li>
-                  <li>
-                    <Link
-                      to="/catalog?gender=WOMEN&cat=quan-short-nu"
-                      onClick={() => setIsMobileMenuOpen(false)}
-                      className="block py-0.5 hover:text-ink"
-                    >
-                      Quần Short Nữ
-                    </Link>
-                  </li>
-                </ul>
-              </div>
-              <div>
-                <span className="font-semibold text-ink block mb-1 uppercase tracking-wider text-[11px] text-sand">
-                  Áo Khoác Nữ
-                </span>
-                <ul className="space-y-1 text-stone pl-2">
-                  <li>
-                    <Link
-                      to="/catalog?gender=WOMEN&cat=blazer-nu"
-                      onClick={() => setIsMobileMenuOpen(false)}
-                      className="block py-0.5 hover:text-ink"
-                    >
-                      Áo Blazer &amp; Vest Nữ
-                    </Link>
-                  </li>
-                  <li>
-                    <Link
-                      to="/catalog?gender=WOMEN&cat=cardigan-nu"
-                      onClick={() => setIsMobileMenuOpen(false)}
-                      className="block py-0.5 hover:text-ink"
-                    >
-                      Áo Khoác Cardigan
-                    </Link>
-                  </li>
-                  <li>
-                    <Link
-                      to="/catalog?gender=WOMEN&cat=ao-khoac-phao-nu"
-                      onClick={() => setIsMobileMenuOpen(false)}
-                      className="block py-0.5 hover:text-ink"
-                    >
-                      Áo Khoác Gió &amp; Phao
-                    </Link>
-                  </li>
-                </ul>
-              </div>
-              <div>
-                <span className="font-semibold text-ink block mb-1 uppercase tracking-wider text-[11px] text-sand">
-                  Mặc Nhà &amp; Nội Y
-                </span>
-                <ul className="space-y-1 text-stone pl-2">
-                  <li>
-                    <Link
-                      to="/catalog?gender=WOMEN&cat=pyjama-nu"
-                      onClick={() => setIsMobileMenuOpen(false)}
-                      className="block py-0.5 hover:text-ink"
-                    >
-                      Đồ Mặc Nhà &amp; Pyjama
-                    </Link>
-                  </li>
-                  <li>
-                    <Link
-                      to="/catalog?gender=WOMEN&cat=do-tap-gym-yoga"
-                      onClick={() => setIsMobileMenuOpen(false)}
-                      className="block py-0.5 hover:text-ink"
-                    >
-                      Đồ Tập Gym &amp; Yoga
-                    </Link>
-                  </li>
-                  <li>
-                    <Link
-                      to="/catalog?gender=WOMEN&cat=ao-lot-bralette"
-                      onClick={() => setIsMobileMenuOpen(false)}
-                      className="block py-0.5 hover:text-ink"
-                    >
-                      Đồ Lót &amp; Bralette
-                    </Link>
-                  </li>
-                </ul>
-              </div>
+              {Object.entries(menuGroups.WOMEN).map(([groupName, items]) => (
+                <div key={groupName}>
+                  <span className="font-semibold text-ink block mb-1 uppercase tracking-wider text-[11px] text-sand">
+                    {groupName}
+                  </span>
+                  <ul className="space-y-1 text-stone pl-2">
+                    {items.map((it) => (
+                      <li key={it.id || it.slug}>
+                        <Link
+                          to={`/catalog?gender=WOMEN&cat=${it.slug}`}
+                          onClick={() => setIsMobileMenuOpen(false)}
+                          className="block py-0.5 hover:text-ink"
+                        >
+                          {it.name}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
               <Link
                 to="/catalog?gender=WOMEN"
                 onClick={() => setIsMobileMenuOpen(false)}
@@ -1663,13 +1317,64 @@ export default function Header({ isSolidWhite = false }) {
             </div>
           </div>
 
-          <Link
-            to="/catalog?category=phu-kien"
-            onClick={() => setIsMobileMenuOpen(false)}
-            className="block text-sm font-medium uppercase tracking-wider text-ink hover:text-stone py-2 border-b border-subtle"
-          >
-            PHỤ KIỆN
-          </Link>
+          {/* Accordion PHỤ KIỆN */}
+          <div className="border-b border-subtle pb-3">
+            <button
+              type="button"
+              id="mobile-acc-toggle"
+              onClick={() => setIsMobileAccOpen(!isMobileAccOpen)}
+              className="w-full flex items-center justify-between text-sm font-bold uppercase tracking-wider text-ink py-2 cursor-pointer"
+            >
+              <span>PHỤ KIỆN &amp; ĐỒ DÙNG</span>
+              <svg
+                id="mobile-acc-chevron"
+                className={`w-4 h-4 transition-transform duration-200 ${isMobileAccOpen ? 'rotate-180' : ''}`}
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth="2"
+                  d="M19 9l-7 7-7-7"
+                />
+              </svg>
+            </button>
+
+            <div
+              id="mobile-acc-content"
+              className={`${isMobileAccOpen ? '' : 'hidden'} pl-2 pt-2 space-y-3 text-xs`}
+            >
+              {Object.entries(menuGroups.UNISEX).map(([groupName, items]) => (
+                <div key={groupName}>
+                  <span className="font-semibold text-ink block mb-1 uppercase tracking-wider text-[11px] text-sand">
+                    {groupName}
+                  </span>
+                  <ul className="space-y-1 text-stone pl-2">
+                    {items.map((it) => (
+                      <li key={it.id || it.slug}>
+                        <Link
+                          to={`/catalog?category=phu-kien&cat=${it.slug}`}
+                          onClick={() => setIsMobileMenuOpen(false)}
+                          className="block py-0.5 hover:text-ink"
+                        >
+                          {it.name}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+              <Link
+                to="/catalog?category=phu-kien"
+                onClick={() => setIsMobileMenuOpen(false)}
+                className="inline-block pt-1 font-semibold text-ink underline underline-offset-4"
+              >
+                Xem tất cả Phụ kiện &rarr;
+              </Link>
+            </div>
+          </div>
           <Link
             to="/about"
             onClick={() => setIsMobileMenuOpen(false)}

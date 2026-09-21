@@ -64,7 +64,7 @@ public class SecurityConfig {
                     "/api/reviews/**",
                     "/api/wishlist/**",
                     "/api/support/**",
-                    "/api/chat/**",
+                    "/api/ai-chat/**",
                     "/api/stock-alerts/**",
                     "/api/upload/**",
                     "/uploads/**",

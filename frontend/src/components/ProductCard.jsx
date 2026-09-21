@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { wishlistService } from '../services/wishlistService.js';
 import { inventoryService } from '../services/inventoryService.js';
+import { authService } from '../services/authService.js';
 
 export default function ProductCard({ product }) {
   if (!product) return null;
@@ -39,10 +40,18 @@ export default function ProductCard({ product }) {
     };
   }, [product.id]);
 
-  const handleToggleWishlist = (e) => {
+  const handleToggleWishlist = async (e) => {
     e.preventDefault();
     e.stopPropagation();
-    wishlistService.toggleWishlist(product.id);
+    const user = authService.getCurrentUser();
+    if (!user) {
+      setIsSaved(false);
+      await wishlistService.toggleWishlist(product.id);
+      setIsSaved(false);
+      return;
+    }
+    const saved = await wishlistService.toggleWishlist(product.id);
+    setIsSaved(Boolean(saved));
   };
 
   const handleQuickView = (e) => {

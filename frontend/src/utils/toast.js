@@ -24,8 +24,6 @@ export function showToast(arg = {}, legacyType = 'success') {
     container = document.createElement('div');
     container.id = 'toast-container';
     document.body.appendChild(container);
-  } else if (container.parentElement !== document.body) {
-    document.body.appendChild(container);
   }
 
   // Luôn đảm bảo toast container có z-index cao nhất toàn bộ hệ thống (trên cả mọi modal/backdrop)

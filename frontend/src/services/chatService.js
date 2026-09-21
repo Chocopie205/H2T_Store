@@ -8,60 +8,10 @@ import { apiClient } from './apiClient.js';
 
 export const chatService = {
   /**
-   * Khách hàng: Lấy hoặc tạo cuộc hội thoại theo user đăng nhập hoặc ID
-   */
-  async getOrCreateConversation(params = {}) {
-    const query = new URLSearchParams();
-    if (params.conversationId) query.append('conversationId', params.conversationId);
-    if (params.userId) query.append('userId', params.userId);
-    if (params.customerName) query.append('customerName', params.customerName);
-    if (params.customerEmail) query.append('customerEmail', params.customerEmail);
-    if (params.customerPhone) query.append('customerPhone', params.customerPhone);
-    if (params.topic) query.append('topic', params.topic);
-
-    const queryString = query.toString();
-    const endpoint = `/chat/conversation${queryString ? '?' + queryString : ''}`;
-    const res = await apiClient.get(endpoint);
-    return res?.data || null;
-  },
-
-  /**
-   * Lấy danh sách tin nhắn của cuộc hội thoại
-   */
-  async getMessages(conversationId, readerType = 'customer') {
-    if (!conversationId) return [];
-    const endpoint = `/chat/messages?conversationId=${encodeURIComponent(conversationId)}&readerType=${encodeURIComponent(readerType)}`;
-    const res = await apiClient.get(endpoint);
-    return res?.data || [];
-  },
-
-  /**
-   * Khách hàng gửi tin nhắn vào cuộc hội thoại
-   */
-  async sendCustomerMessage({
-    conversationId,
-    userId,
-    customerName,
-    customerEmail,
-    customerPhone,
-    message,
-  }) {
-    const res = await apiClient.post('/chat/send', {
-      conversationId,
-      userId,
-      customerName,
-      customerEmail,
-      customerPhone,
-      message,
-    });
-    return res?.data || null;
-  },
-
-  /**
-   * Admin: Lấy danh sách tất cả các cuộc hội thoại khách hàng
+   * Admin: Lấy danh sách tất cả các cuộc hội thoại khách hàng AI
    */
   async getAdminConversations() {
-    const res = await apiClient.get('/chat/admin/conversations');
+    const res = await apiClient.get('/ai-chat/admin/conversations');
     return res?.data || [];
   },
 
@@ -71,7 +21,7 @@ export const chatService = {
   async getAdminMessages(conversationId) {
     if (!conversationId) return [];
     const res = await apiClient.get(
-      `/chat/admin/conversations/${encodeURIComponent(conversationId)}/messages`
+      `/ai-chat/admin/conversations/${encodeURIComponent(conversationId)}/messages`
     );
     return res?.data || [];
   },
@@ -81,7 +31,7 @@ export const chatService = {
    */
   async sendAdminReply(conversationId, message, agentName = 'H2T Support') {
     const res = await apiClient.post(
-      `/chat/admin/conversations/${encodeURIComponent(conversationId)}/reply`,
+      `/ai-chat/admin/conversations/${encodeURIComponent(conversationId)}/reply`,
       {
         message,
         agentName,
@@ -95,7 +45,7 @@ export const chatService = {
    */
   async updateAdminStatus(conversationId, status) {
     const res = await apiClient.put(
-      `/chat/admin/conversations/${encodeURIComponent(conversationId)}/status`,
+      `/ai-chat/admin/conversations/${encodeURIComponent(conversationId)}/status`,
       {
         status,
       }

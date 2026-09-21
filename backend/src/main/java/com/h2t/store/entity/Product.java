@@ -49,6 +49,10 @@ public class Product {
 
     private String subCategoryName; // ví dụ: "Áo Khoác Gió & Phao"
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "category_id")
+    private Category category;
+
     // ===== GIÁ & KHO =====
     @Column(nullable = false)
     private Double price;
@@ -181,6 +185,28 @@ public class Product {
 
     public void setSubCategoryName(String subCategoryName) {
         this.subCategoryName = subCategoryName;
+    }
+
+    public Category getCategory() {
+        return category;
+    }
+
+    public void setCategory(Category category) {
+        this.category = category;
+    }
+
+    public String getCategoryId() {
+        return category != null ? category.getId() : null;
+    }
+
+    public void setCategoryId(String categoryId) {
+        if (categoryId != null && !categoryId.isBlank()) {
+            Category c = new Category();
+            c.setId(categoryId);
+            this.category = c;
+        } else {
+            this.category = null;
+        }
     }
 
     public Double getPrice() {

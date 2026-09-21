@@ -20,19 +20,22 @@ public class AdminService {
     private final OrderService orderService;
     private final UserVoucherRepository userVoucherRepository;
     private final CartItemRepository cartItemRepository;
+    private final CategoryRepository categoryRepository;
 
     public AdminService(OrderRepository orderRepository,
                         ProductRepository productRepository,
                         UserRepository userRepository,
                         OrderService orderService,
                         UserVoucherRepository userVoucherRepository,
-                        CartItemRepository cartItemRepository) {
+                        CartItemRepository cartItemRepository,
+                        CategoryRepository categoryRepository) {
         this.orderRepository = orderRepository;
         this.productRepository = productRepository;
         this.userRepository = userRepository;
         this.orderService = orderService;
         this.userVoucherRepository = userVoucherRepository;
         this.cartItemRepository = cartItemRepository;
+        this.categoryRepository = categoryRepository;
     }
 
     /**
@@ -136,6 +139,29 @@ public class AdminService {
     }
 
     /**
+     * Tra cứu Category dựa trên categoryId hoặc subCategory (kèm fallback alias)
+     */
+    private Category resolveCategory(String categoryId, String subCategory) {
+        if (categoryId != null && !categoryId.isBlank()) {
+            Optional<Category> byId = categoryRepository.findById(categoryId.trim());
+            if (byId.isPresent()) return byId.get();
+            Optional<Category> bySlug = categoryRepository.findBySlug(categoryId.trim());
+            if (bySlug.isPresent()) return bySlug.get();
+        }
+        if (subCategory != null && !subCategory.isBlank()) {
+            String sub = subCategory.trim().toLowerCase();
+            Optional<Category> byId = categoryRepository.findById(sub);
+            if (byId.isPresent()) return byId.get();
+            Optional<Category> bySlug = categoryRepository.findBySlug(sub);
+            if (bySlug.isPresent()) return bySlug.get();
+            String stripped = sub.replace("-nam", "").replace("-nu", "");
+            Optional<Category> byStripped = categoryRepository.findBySlug(stripped);
+            if (byStripped.isPresent()) return byStripped.get();
+        }
+        return null;
+    }
+
+    /**
      * Thêm sản phẩm mới
      */
     @Transactional
@@ -155,11 +181,36 @@ public class AdminService {
         product.setName(req.getName());
         product.setPrice(req.getPrice());
         product.setOriginalPrice(req.getOriginalPrice());
-        product.setGender(req.getGender() != null ? req.getGender().toUpperCase() : "UNISEX");
-        product.setGroup(req.getGroup());
-        product.setGroupSlug(req.getGroupSlug());
-        product.setSubCategory(req.getSubCategory());
-        product.setSubCategoryName(req.getSubCategoryName());
+
+        Category cat = resolveCategory(req.getCategoryId(), req.getSubCategory());
+        if (cat != null) {
+            product.setCategory(cat);
+            product.setSubCategory(cat.getSlug());
+            product.setSubCategoryName(cat.getName());
+            if (cat.getParent() != null) {
+                product.setGroup(cat.getParent().getName());
+                product.setGroupSlug(cat.getParent().getSlug());
+                if (cat.getParent().getParent() != null && cat.getParent().getParent().getGender() != null) {
+                    product.setGender(cat.getParent().getParent().getGender());
+                } else if (cat.getGender() != null) {
+                    product.setGender(cat.getGender());
+                }
+            } else if (cat.getGender() != null) {
+                product.setGender(cat.getGender());
+            }
+        } else {
+            product.setGender(req.getGender() != null ? req.getGender().toUpperCase() : "UNISEX");
+            product.setGroup(req.getGroup());
+            product.setGroupSlug(req.getGroupSlug());
+            product.setSubCategory(req.getSubCategory());
+            product.setSubCategoryName(req.getSubCategoryName());
+        }
+
+        // Cho phép ghi đè gender rõ ràng nếu client truyền ACCESSORIES hoặc UNISEX
+        if (req.getGender() != null && ("ACCESSORIES".equalsIgnoreCase(req.getGender()) || "UNISEX".equalsIgnoreCase(req.getGender()))) {
+            product.setGender("ACCESSORIES");
+        }
+
         product.setMaterial(req.getMaterial());
         product.setDescription(req.getDescription());
         product.setIsNew(req.getIsNew() != null ? req.getIsNew() : false);
@@ -197,14 +248,42 @@ public class AdminService {
         Product product = productRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy sản phẩm với mã: " + id));
 
+        if (req.getCategoryId() != null || req.getSubCategory() != null) {
+            Category cat = resolveCategory(req.getCategoryId(), req.getSubCategory());
+            if (cat != null) {
+                product.setCategory(cat);
+                product.setSubCategory(cat.getSlug());
+                product.setSubCategoryName(cat.getName());
+                if (cat.getParent() != null) {
+                    product.setGroup(cat.getParent().getName());
+                    product.setGroupSlug(cat.getParent().getSlug());
+                    if (cat.getParent().getParent() != null && cat.getParent().getParent().getGender() != null) {
+                        product.setGender(cat.getParent().getParent().getGender());
+                    } else if (cat.getGender() != null) {
+                        product.setGender(cat.getGender());
+                    }
+                } else if (cat.getGender() != null) {
+                    product.setGender(cat.getGender());
+                }
+            }
+        }
+
         if (req.getName() != null) product.setName(req.getName());
         if (req.getPrice() != null) product.setPrice(req.getPrice());
         if (req.getOriginalPrice() != null) product.setOriginalPrice(req.getOriginalPrice());
-        if (req.getGender() != null) product.setGender(req.getGender());
-        if (req.getGroup() != null) product.setGroup(req.getGroup());
-        if (req.getGroupSlug() != null) product.setGroupSlug(req.getGroupSlug());
-        if (req.getSubCategory() != null) product.setSubCategory(req.getSubCategory());
-        if (req.getSubCategoryName() != null) product.setSubCategoryName(req.getSubCategoryName());
+
+        if (product.getCategory() == null) {
+            if (req.getGender() != null) product.setGender(req.getGender());
+            if (req.getGroup() != null) product.setGroup(req.getGroup());
+            if (req.getGroupSlug() != null) product.setGroupSlug(req.getGroupSlug());
+            if (req.getSubCategory() != null) product.setSubCategory(req.getSubCategory());
+            if (req.getSubCategoryName() != null) product.setSubCategoryName(req.getSubCategoryName());
+        }
+
+        if (req.getGender() != null && ("ACCESSORIES".equalsIgnoreCase(req.getGender()) || "UNISEX".equalsIgnoreCase(req.getGender()))) {
+            product.setGender("ACCESSORIES");
+        }
+
         if (req.getMaterial() != null) product.setMaterial(req.getMaterial());
         if (req.getDescription() != null) product.setDescription(req.getDescription());
         if (req.getIsNew() != null) product.setIsNew(req.getIsNew());

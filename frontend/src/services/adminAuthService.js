@@ -74,7 +74,7 @@ export const adminAuthService = {
     if (redirectUrl) {
       window.location.href = redirectUrl;
     } else if (typeof window !== 'undefined') {
-      window.location.href = '/login?redirect=admin.html';
+      window.location.href = '/login';
     }
   },
 

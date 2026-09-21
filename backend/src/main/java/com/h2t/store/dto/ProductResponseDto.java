@@ -17,6 +17,7 @@ public class ProductResponseDto {
     private String groupSlug;
     private String subCategory;
     private String subCategoryName;
+    private String categoryId;
     private String coverImage;
     private String image;
     private String material;
@@ -49,6 +50,7 @@ public class ProductResponseDto {
         dto.setGroupSlug(product.getGroupSlug());
         dto.setSubCategory(product.getSubCategory());
         dto.setSubCategoryName(product.getSubCategoryName());
+        dto.setCategoryId(product.getCategoryId());
         dto.setCoverImage(product.getCoverImage());
         dto.setImage(product.getCoverImage());
         dto.setMaterial(product.getMaterial());
@@ -258,5 +260,13 @@ public class ProductResponseDto {
 
     public void setUpdatedAt(LocalDateTime updatedAt) {
         this.updatedAt = updatedAt;
+    }
+
+    public String getCategoryId() {
+        return categoryId;
+    }
+
+    public void setCategoryId(String categoryId) {
+        this.categoryId = categoryId;
     }
 }

@@ -400,12 +400,14 @@ export const authService = {
 
     if (redirectIfPrivate && typeof window !== 'undefined' && window.location) {
       const path = window.location.pathname || '';
-      if (path.includes('profile.html') || path.includes('admin.html')) {
-        const main = document.querySelector('main') || document.body;
-        if (main && main.style) main.style.display = 'none';
-        const isSubpage = path.includes('/pages/');
-        const targetUrl = isSubpage ? './login.html' : './pages/login.html';
-        window.location.replace(targetUrl);
+      if (
+        path.startsWith('/profile') ||
+        path.startsWith('/admin') ||
+        path.startsWith('/orders') ||
+        path.includes('profile.html') ||
+        path.includes('admin.html')
+      ) {
+        window.location.replace('/login');
       }
     }
   },

@@ -12,6 +12,7 @@ public class UpdateProductAdminRequest {
     private String groupSlug;
     private String subCategory;
     private String subCategoryName;
+    private String categoryId;
     private String image;
     private String material;
     private String description;
@@ -62,4 +63,6 @@ public class UpdateProductAdminRequest {
     public void setColors(List<String> colors) { this.colors = colors; }
     public List<String> getImages() { return images; }
     public void setImages(List<String> images) { this.images = images; }
+    public String getCategoryId() { return categoryId; }
+    public void setCategoryId(String categoryId) { this.categoryId = categoryId; }
 }

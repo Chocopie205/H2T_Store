@@ -56,13 +56,17 @@ export default function AddProductModal({ productToEdit, isOpen, onClose, onSave
   const [isCatDropdownOpen, setIsCatDropdownOpen] = useState(false);
   const catDropdownRef = useRef(null);
 
-  const currentCategoryList = categoryService.getCategoriesByGender(gender);
-  const groupedCategories = categoryService.getGroupedCategories(gender);
+  const [currentCategoryList, setCurrentCategoryList] = useState(() =>
+    categoryService.getCategoriesByGenderSync(gender)
+  );
+  const [groupedCategories, setGroupedCategories] = useState(() =>
+    categoryService.getGroupedCategoriesSync(gender)
+  );
 
   const [categorySlug, setCategorySlug] = useState(() => {
-    if (p.subCategory) return p.subCategory;
-    const initialList = categoryService.getCategoriesByGender((p.gender || 'MEN').toUpperCase());
-    return initialList[0]?.slug || 'ao-so-mi-nam';
+    if (p.subCategory) return categoryService.getCanonicalSlug(p.subCategory);
+    const initialList = categoryService.getCategoriesByGenderSync((p.gender || 'MEN').toUpperCase());
+    return initialList[0]?.slug || 'ao-thun';
   });
 
   useEffect(() => {
@@ -143,28 +147,47 @@ export default function AddProductModal({ productToEdit, isOpen, onClose, onSave
     return initMap;
   });
 
-  const handleGenderChange = (newGender) => {
+  const handleGenderChange = async (newGender) => {
     setGender(newGender);
-    const list = categoryService.getCategoriesByGender(newGender);
+    const list = await categoryService.getCategoriesByGender(newGender);
+    setCurrentCategoryList(list);
+    setGroupedCategories(categoryService.groupList(list));
     if (list && list.length > 0) {
       setCategorySlug(list[0].slug);
     }
   };
 
   useEffect(() => {
-    categoryService.getCategoryTree().then(() => {
-      setCategoryVersion((v) => v + 1);
+    let isMounted = true;
+    categoryService.getCategoriesByGender(gender).then((list) => {
+      if (isMounted) {
+        setCurrentCategoryList(list);
+        setGroupedCategories(categoryService.groupList(list));
+      }
     });
-  }, []);
+    return () => {
+      isMounted = false;
+    };
+  }, [gender]);
 
   useEffect(() => {
     if (p && p.id) {
       setName(p.name || '');
       const g = (p.gender || 'MEN').toUpperCase();
       setGender(g);
-      const list = categoryService.getCategoriesByGender(g);
-      const foundCat = list.find((c) => c.slug === p.subCategory) || list[0];
-      setCategorySlug(p.subCategory || foundCat?.slug || 'ao-so-mi-nam');
+      categoryService.getCategoriesByGender(g).then((list) => {
+        setCurrentCategoryList(list);
+        setGroupedCategories(categoryService.groupList(list));
+        const canon = categoryService.getCanonicalSlug(p.subCategory);
+        const foundCat =
+          list.find(
+            (c) =>
+              (p.categoryId && c.id === p.categoryId) ||
+              c.slug === canon ||
+              c.slug === p.subCategory
+          ) || list[0];
+        setCategorySlug(foundCat?.slug || canon || 'ao-thun');
+      });
       setPrice(p.price !== undefined && p.price !== null ? p.price : '');
       setOriginalPrice(
         p.originalPrice !== undefined && p.originalPrice !== null ? p.originalPrice : ''
@@ -229,7 +252,7 @@ export default function AddProductModal({ productToEdit, isOpen, onClose, onSave
       setName('');
       setGender('MEN');
       const list = categoryService.getCategoriesByGender('MEN');
-      setCategorySlug(list[0]?.slug || 'ao-so-mi-nam');
+      setCategorySlug(list[0]?.slug || 'ao-thun');
       setPrice('');
       setOriginalPrice('');
       setMaterial('100% Supima Cotton');
@@ -472,7 +495,9 @@ export default function AddProductModal({ productToEdit, isOpen, onClose, onSave
     }
 
     const selectedItem =
-      currentCategoryList.find((c) => c.slug === categorySlug) || currentCategoryList[0] || {};
+      currentCategoryList.find((c) => c.slug === categorySlug || c.id === categorySlug) ||
+      currentCategoryList[0] ||
+      {};
     const validSecondary = secondaryImages
       .map((u) => (u || '').trim())
       .filter((u) => u.length > 0 && u !== image.trim());
@@ -488,10 +513,11 @@ export default function AddProductModal({ productToEdit, isOpen, onClose, onSave
       price: priceNum,
       originalPrice: finalOrigPrice,
       gender,
+      categoryId: selectedItem.id, // Khóa ngoại thật liên kết bảng categories
       group: selectedItem.group || 'Áo Nam',
       groupSlug: selectedItem.groupSlug || 'ao-nam',
-      subCategory: selectedItem.slug || 'ao-so-mi-nam',
-      subCategoryName: selectedItem.name || 'Áo Sơ Mi',
+      subCategory: selectedItem.slug || 'ao-thun',
+      subCategoryName: selectedItem.name || 'Áo Thun & Polo',
       image: image.trim(),
       images: finalImages,
       material: material.trim() || '100% Supima Cotton',
@@ -515,6 +541,7 @@ export default function AddProductModal({ productToEdit, isOpen, onClose, onSave
       }
 
       if (res && res.data && res.data.success) {
+        categoryService.clearCache();
         const savedData = res.data.data;
         if (savedData && savedData.id) {
           await inventoryService.setSizeStock(
@@ -669,8 +696,11 @@ export default function AddProductModal({ productToEdit, isOpen, onClose, onSave
                   </label>
 
                   {(() => {
+                    const canon = categoryService.getCanonicalSlug(categorySlug);
                     const currentItem =
-                      currentCategoryList.find((c) => c.slug === categorySlug) ||
+                      currentCategoryList.find(
+                        (c) => c.slug === categorySlug || c.slug === canon
+                      ) ||
                       currentCategoryList[0] ||
                       {};
                     return (
@@ -711,7 +741,7 @@ export default function AddProductModal({ productToEdit, isOpen, onClose, onSave
                                 </div>
                                 <div className="py-0.5">
                                   {items.map((item) => {
-                                    const isSelected = item.slug === categorySlug;
+                                    const isSelected = item.slug === categorySlug || item.slug === canon;
                                     return (
                                       <button
                                         key={item.slug}

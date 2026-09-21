@@ -72,12 +72,14 @@ public class ProductService {
                     .collect(Collectors.toList());
         }
 
-        // 4. Lọc theo Danh mục con (subCategory: ao-khoac-phao-nu, m-tshirts...)
+        // 4. Lọc theo Danh mục con (subCategory: ao-khoac-phao-nu, m-tshirts, category_id...)
         if (subCategory != null && !subCategory.isBlank()) {
             String sc = subCategory.trim().toLowerCase();
             filtered = filtered.stream()
                     .filter(p -> (p.getSubCategory() != null && p.getSubCategory().equalsIgnoreCase(sc))
-                            || (p.getSubCategoryName() != null && p.getSubCategoryName().equalsIgnoreCase(sc)))
+                            || (p.getSubCategoryName() != null && p.getSubCategoryName().equalsIgnoreCase(sc))
+                            || (p.getCategoryId() != null && p.getCategoryId().equalsIgnoreCase(sc))
+                            || (p.getCategory() != null && p.getCategory().getSlug() != null && p.getCategory().getSlug().equalsIgnoreCase(sc)))
                     .collect(Collectors.toList());
         }
 

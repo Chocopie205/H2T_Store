@@ -1,387 +1,208 @@
 /**
  * categoryService.js
  * Quản lý danh mục sản phẩm H2T LifeWear:
- * - Tự động nạp danh mục chính thức trực tiếp từ CSDL Backend API (/api/categories)
- * - Tích hợp và đồng bộ đầy đủ toàn bộ các danh mục có trong bảng categories và bảng products của CSDL
- * - Phân loại chuẩn xác theo Giới tính (MEN, WOMEN, UNISEX / ACCESSORIES) và Nhóm danh mục (Group)
- * - Tuyệt đối không dùng dữ liệu giả/fake cứng.
+ * - 100% Single Source of Truth: Nạp động hoàn toàn từ CSDL SQLite qua Backend API (/api/categories).
+ * - Không chứa bất kỳ danh mục hardcoded/tĩnh nào trong mã nguồn.
+ * - Quản lý cache thông minh với TTL (5 phút) và hàm clearCache() / refreshCategories() khi admin thay đổi.
+ * - Phát sự kiện 'h2t:categories-updated' để các component (Header, Catalog, AddProductModal) tự động cập nhật.
  */
 
 import { apiClient } from './apiClient.js';
 import { API_ENDPOINTS } from '../constants/apiEndpoints.js';
-import { productService } from './productService.js';
 
 let _categoryTreeCache = null;
+let _flattenedCache = {
+  MEN: [],
+  WOMEN: [],
+  UNISEX: [],
+};
+let _lastCacheTime = 0;
+const CACHE_TTL_MS = 5 * 60 * 1000; // 5 phút TTL
 let _loadPromise = null;
 
 /**
- * Danh mục chuẩn từ CSDL SQLite (bảng categories & products)
- * Dùng làm dữ liệu ban đầu đáng tin cậy trong khi API đang tải.
+ * Phẳng hoá cây danh mục từ CSDL SQLite (Root -> Groups -> Items) thành cấu trúc phẳng theo từng giới tính
  */
-const DB_BACKED_CATEGORIES = {
-  MEN: [
-    // Nhóm Áo Nam
-    { slug: 'ao-so-mi-nam', name: 'Áo Sơ Mi Nam', group: 'Áo Nam', groupSlug: 'ao-nam' },
-    { slug: 'ao-so-mi', name: 'Áo Sơ Mi', group: 'Áo Nam', groupSlug: 'ao-nam' },
-    { slug: 'ao-thun-nam', name: 'Áo Thun & Polo', group: 'Áo Nam', groupSlug: 'ao-nam' },
-    { slug: 'ao-thun', name: 'Áo Thun / T-Shirt', group: 'Áo Nam', groupSlug: 'ao-nam' },
-    { slug: 'ao-ni-hoodie-nam', name: 'Áo Nỉ & Hoodie', group: 'Áo Nam', groupSlug: 'ao-nam' },
-    { slug: 'ao-ni-hoodie', name: 'Áo Nỉ & Hoodie Classic', group: 'Áo Nam', groupSlug: 'ao-nam' },
-    { slug: 'ao-len-nam', name: 'Áo Len & Cardigan Nam', group: 'Áo Nam', groupSlug: 'ao-nam' },
+function buildFlattenedCategories(tree) {
+  const flattened = {
+    MEN: [],
+    WOMEN: [],
+    UNISEX: [],
+  };
 
-    // Nhóm Áo Khoác Nam
-    {
-      slug: 'ao-khoac-gio-nam',
-      name: 'Áo Khoác Gió & Phao',
-      group: 'Áo Khoác Nam',
-      groupSlug: 'ao-khoac-nam',
-    },
-    {
-      slug: 'ao-khoac-gio',
-      name: 'Áo Khoác Gió Cổ Đứng',
-      group: 'Áo Khoác Nam',
-      groupSlug: 'ao-khoac-nam',
-    },
-    {
-      slug: 'ao-blazer-nam',
-      name: 'Áo Blazer & Vest Nam',
-      group: 'Áo Khoác Nam',
-      groupSlug: 'ao-khoac-nam',
-    },
-    {
-      slug: 'blazer-vest',
-      name: 'Áo Blazer & Vest Thiết Kế',
-      group: 'Áo Khoác Nam',
-      groupSlug: 'ao-khoac-nam',
-    },
-    {
-      slug: 'ao-bomber-nam',
-      name: 'Áo Bomber & Khoác Bò',
-      group: 'Áo Khoác Nam',
-      groupSlug: 'ao-khoac-nam',
-    },
-    {
-      slug: 'ao-bomber-denim',
-      name: 'Áo Bomber Denim',
-      group: 'Áo Khoác Nam',
-      groupSlug: 'ao-khoac-nam',
-    },
+  if (!Array.isArray(tree) || tree.length === 0) {
+    return flattened;
+  }
 
-    // Nhóm Quần Nam
-    { slug: 'quan-jean-nam', name: 'Quần Jean & Denim', group: 'Quần Nam', groupSlug: 'quan-nam' },
-    {
-      slug: 'quan-kaki-nam',
-      name: 'Quần Kaki & Quần Âu',
-      group: 'Quần Nam',
-      groupSlug: 'quan-nam',
-    },
-    {
-      slug: 'quan-kaki-chino',
-      name: 'Quần Kaki Chino Co Giãn',
-      group: 'Quần Nam',
-      groupSlug: 'quan-nam',
-    },
-    { slug: 'quan-shorts-nam', name: 'Quần Short Nam', group: 'Quần Nam', groupSlug: 'quan-nam' },
-    { slug: 'quan-short', name: 'Quần Short Năng Động', group: 'Quần Nam', groupSlug: 'quan-nam' },
-    {
-      slug: 'quan-jogger-nam',
-      name: 'Quần Jogger & Thể Thao',
-      group: 'Quần Nam',
-      groupSlug: 'quan-nam',
-    },
+  tree.forEach((root) => {
+    const rootGender = (root.gender || 'MEN').toUpperCase();
+    const targetKey =
+      rootGender === 'ACCESSORIES' || rootGender === 'UNISEX'
+        ? 'UNISEX'
+        : rootGender === 'WOMEN'
+          ? 'WOMEN'
+          : 'MEN';
 
-    // Nhóm Mặc Nhà & Thể Thao
-    {
-      slug: 'do-mac-nha-nam',
-      name: 'Đồ Mặc Nhà & Pyjama',
-      group: 'Mặc Nhà & Thể Thao',
-      groupSlug: 'mac-nha-the-thao',
-    },
-    {
-      slug: 'do-the-thao-nam',
-      name: 'Đồ Thể Thao Nam',
-      group: 'Mặc Nhà & Thể Thao',
-      groupSlug: 'mac-nha-the-thao',
-    },
-    {
-      slug: 'quan-lot-boxer-nam',
-      name: 'Đồ Lót & Boxer Nam',
-      group: 'Mặc Nhà & Thể Thao',
-      groupSlug: 'mac-nha-the-thao',
-    },
-  ],
+    if (Array.isArray(root.groups)) {
+      root.groups.forEach((grp) => {
+        if (Array.isArray(grp.items)) {
+          grp.items.forEach((item) => {
+            flattened[targetKey].push({
+              id: item.id,
+              name: item.name,
+              slug: item.slug,
+              group: grp.name,
+              groupSlug: grp.slug,
+              gender: targetKey,
+              rootId: root.id,
+            });
+          });
+        }
+      });
+    }
+  });
 
-  WOMEN: [
-    // Nhóm Áo & Đầm Nữ
-    {
-      slug: 'ao-so-mi-nu',
-      name: 'Áo Sơ Mi & Áo Kiểu Nữ',
-      group: 'Áo & Đầm Nữ',
-      groupSlug: 'ao-dam-nu',
-    },
-    { slug: 'ao-thun-nu', name: 'Áo Thun & Croptop', group: 'Áo & Đầm Nữ', groupSlug: 'ao-dam-nu' },
-    {
-      slug: 'dam-lien-nu',
-      name: 'Đầm Liền & Chân Váy',
-      group: 'Áo & Đầm Nữ',
-      groupSlug: 'ao-dam-nu',
-    },
-    { slug: 'dam-lien', name: 'Đầm Liền Thiết Kế', group: 'Áo & Đầm Nữ', groupSlug: 'ao-dam-nu' },
-    {
-      slug: 'ao-det-kim-nu',
-      name: 'Áo Len & Dệt Kim Nữ',
-      group: 'Áo & Đầm Nữ',
-      groupSlug: 'ao-dam-nu',
-    },
-    {
-      slug: 'ao-len-det-kim',
-      name: 'Áo Len Dệt Kim LifeWear',
-      group: 'Áo & Đầm Nữ',
-      groupSlug: 'ao-dam-nu',
-    },
-
-    // Nhóm Áo Khoác Nữ
-    {
-      slug: 'ao-khoac-phao-nu',
-      name: 'Áo Khoác Gió & Phao Nữ',
-      group: 'Áo Khoác Nữ',
-      groupSlug: 'ao-khoac-nu',
-    },
-    {
-      slug: 'ao-blazer-nu',
-      name: 'Áo Blazer & Vest Nữ',
-      group: 'Áo Khoác Nữ',
-      groupSlug: 'ao-khoac-nu',
-    },
-    {
-      slug: 'blazer-nu',
-      name: 'Áo Blazer Dáng Rộng',
-      group: 'Áo Khoác Nữ',
-      groupSlug: 'ao-khoac-nu',
-    },
-    {
-      slug: 'ao-cardigan-nu',
-      name: 'Áo Khoác Cardigan Nữ',
-      group: 'Áo Khoác Nữ',
-      groupSlug: 'ao-khoac-nu',
-    },
-    {
-      slug: 'cardigan-nu',
-      name: 'Áo Khoác Cardigan Mềm Mại',
-      group: 'Áo Khoác Nữ',
-      groupSlug: 'ao-khoac-nu',
-    },
-
-    // Nhóm Quần Nữ
-    { slug: 'quan-jean-nu', name: 'Quần Jean Nữ', group: 'Quần Nữ', groupSlug: 'quan-nu' },
-    { slug: 'quan-tay-nu', name: 'Quần Tây & Ống Rộng', group: 'Quần Nữ', groupSlug: 'quan-nu' },
-    {
-      slug: 'quan-tay-ong-suong',
-      name: 'Quần Tây Ống Suông',
-      group: 'Quần Nữ',
-      groupSlug: 'quan-nu',
-    },
-    { slug: 'quan-kaki-nu', name: 'Quần Kaki & Baggy Nữ', group: 'Quần Nữ', groupSlug: 'quan-nu' },
-    { slug: 'quan-kaki-baggy', name: 'Quần Kaki Baggy', group: 'Quần Nữ', groupSlug: 'quan-nu' },
-    { slug: 'quan-short-nu', name: 'Quần Short Nữ', group: 'Quần Nữ', groupSlug: 'quan-nu' },
-
-    // Nhóm Mặc Nhà & Nội Y
-    {
-      slug: 'do-mac-nha-nu',
-      name: 'Đồ Mặc Nhà & Pyjama Nữ',
-      group: 'Mặc Nhà & Nội Y',
-      groupSlug: 'mac-nha-noi-y',
-    },
-    {
-      slug: 'do-tap-yoga-nu',
-      name: 'Đồ Tập Gym & Yoga Nữ',
-      group: 'Mặc Nhà & Nội Y',
-      groupSlug: 'mac-nha-noi-y',
-    },
-    {
-      slug: 'ao-lot-bralette-nu',
-      name: 'Đồ Lót & Bralette',
-      group: 'Mặc Nhà & Nội Y',
-      groupSlug: 'mac-nha-noi-y',
-    },
-  ],
-
-  UNISEX: [
-    // Nhóm Túi & Balo
-    {
-      slug: 'tui-xach',
-      name: 'Túi Canvas & Túi Đeo Chéo',
-      group: 'Túi & Balo',
-      groupSlug: 'tui-balo',
-    },
-    {
-      slug: 'tui-tote-canvas',
-      name: 'Túi Tote & Canvas',
-      group: 'Túi & Balo',
-      groupSlug: 'tui-balo',
-    },
-    { slug: 'tui-deo-cheo', name: 'Túi Đeo Chéo Mini', group: 'Túi & Balo', groupSlug: 'tui-balo' },
-
-    // Nhóm Mũ & Nón
-    { slug: 'mu-khan', name: 'Mũ Cotton & Khăn Choàng', group: 'Mũ & Nón', groupSlug: 'mu-non' },
-    { slug: 'mu-luoi-trai', name: 'Mũ Lưỡi Trai Cotton', group: 'Mũ & Nón', groupSlug: 'mu-non' },
-    { slug: 'mu-bucket', name: 'Mũ Bucket Chống Nắng', group: 'Mũ & Nón', groupSlug: 'mu-non' },
-
-    // Nhóm Thắt Lưng & Ví
-    {
-      slug: 'that-lung',
-      name: 'Thắt Lưng Da Mộc',
-      group: 'Thắt Lưng & Ví',
-      groupSlug: 'that-lung-vi',
-    },
-    {
-      slug: 'that-lung-da',
-      name: 'Thắt Lưng Da Thật',
-      group: 'Thắt Lưng & Ví',
-      groupSlug: 'that-lung-vi',
-    },
-    {
-      slug: 'vi-da-nho-gon',
-      name: 'Ví Da Gập Tối Giản',
-      group: 'Thắt Lưng & Ví',
-      groupSlug: 'that-lung-vi',
-    },
-
-    // Nhóm Giày & Tất Vớ
-    {
-      slug: 'giay-dep',
-      name: 'Giày Thể Thao & Dép Minimalist',
-      group: 'Giày & Tất Vớ',
-      groupSlug: 'giay-dep-vo',
-    },
-    {
-      slug: 'giay-sneaker',
-      name: 'Giày Sneaker Canvas',
-      group: 'Giày & Tất Vớ',
-      groupSlug: 'giay-dep-vo',
-    },
-    {
-      slug: 'tat-khang-khuan',
-      name: 'Tất Vớ Khử Mùi Ag+',
-      group: 'Giày & Tất Vớ',
-      groupSlug: 'giay-dep-vo',
-    },
-  ],
-};
+  return flattened;
+}
 
 /**
- * Nạp cây danh mục thực tế từ REST API backend (/api/categories)
+ * Nạp cây danh mục thực tế từ REST API backend (/api/categories) kết nối CSDL SQLite
  */
 async function fetchCategoryTreeFromApi() {
   try {
     const res = await apiClient.get(API_ENDPOINTS.CATEGORIES.LIST);
     if (res && res.data && res.data.success && Array.isArray(res.data.data)) {
       _categoryTreeCache = res.data.data;
+      _flattenedCache = buildFlattenedCategories(_categoryTreeCache);
+      _lastCacheTime = Date.now();
+
+      // Bắn sự kiện thông báo dữ liệu danh mục từ SQLite đã sẵn sàng
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(
+          new CustomEvent('h2t:categories-updated', {
+            detail: { tree: _categoryTreeCache, flattened: _flattenedCache },
+          })
+        );
+      }
+
       return _categoryTreeCache;
     }
   } catch (err) {
-    console.warn(
-      '[categoryService] Không thể tải danh mục từ /api/categories:',
+    console.error(
+      '[categoryService] Không thể tải danh mục từ CSDL SQLite (/api/categories):',
       err.message || err
     );
   }
-  return null;
+  return _categoryTreeCache || [];
 }
 
 export const categoryService = {
   /**
-   * Lấy toàn bộ cây danh mục từ backend API
+   * Đảm bảo dữ liệu danh mục từ CSDL SQLite đã được nạp
+   */
+  async ensureLoaded() {
+    return await this.getCategoryTree();
+  },
+
+  /**
+   * Lấy toàn bộ cây danh mục thực tế từ CSDL SQLite (có TTL cache 5 phút)
    */
   async getCategoryTree() {
-    if (_categoryTreeCache) return _categoryTreeCache;
+    const now = Date.now();
+    if (_categoryTreeCache && now - _lastCacheTime < CACHE_TTL_MS) {
+      return _categoryTreeCache;
+    }
     if (_loadPromise) return await _loadPromise;
-    _loadPromise = fetchCategoryTreeFromApi();
+
+    _loadPromise = (async () => {
+      const tree = await fetchCategoryTreeFromApi();
+      _loadPromise = null;
+      return tree || _categoryTreeCache || [];
+    })();
+
     return await _loadPromise;
   },
 
   /**
-   * Lấy danh sách danh mục phẳng cho một giới tính, tự động hợp nhất từ CSDL và API
-   * @param {'MEN' | 'WOMEN' | 'UNISEX'} gender
-   * @returns {Array<{ slug: string, name: string, group: string, groupSlug: string }>}
+   * Xóa cache hiện tại để nạp lại dữ liệu mới nhất từ SQLite khi admin cập nhật
    */
-  getCategoriesByGender(gender = 'MEN') {
+  clearCache() {
+    _categoryTreeCache = null;
+    _flattenedCache = {
+      MEN: [],
+      WOMEN: [],
+      UNISEX: [],
+    };
+    _lastCacheTime = 0;
+    _loadPromise = null;
+  },
+
+  /**
+   * Làm mới dữ liệu danh mục từ SQLite ngay lập tức
+   */
+  async refreshCategories() {
+    this.clearCache();
+    return await this.getCategoryTree();
+  },
+
+  /**
+   * Chuẩn hóa slug danh mục (tự động loại bỏ hậu tố -nam, -nu nếu gặp)
+   */
+  getCanonicalSlug(slug) {
+    if (!slug) return '';
+    return slug.replace(/-(nam|nu)$/i, '');
+  },
+
+  /**
+   * [ASYNC] Lấy danh sách danh mục phẳng thực tế từ SQLite theo giới tính
+   * @param {'MEN' | 'WOMEN' | 'UNISEX'} gender
+   */
+  async getCategoriesByGender(gender = 'MEN') {
+    await this.getCategoryTree();
+    return this.getCategoriesByGenderSync(gender);
+  },
+
+  /**
+   * [SYNC] Lấy danh sách danh mục phẳng từ bộ nhớ đệm thực tế
+   * @param {'MEN' | 'WOMEN' | 'UNISEX'} gender
+   */
+  getCategoriesByGenderSync(gender = 'MEN') {
     const gKey = (gender || 'MEN').toUpperCase();
     const normalizedKey =
       gKey === 'ACCESSORIES' || gKey === 'UNISEX' ? 'UNISEX' : gKey === 'WOMEN' ? 'WOMEN' : 'MEN';
 
-    // Khởi tạo danh sách cơ bản từ CSDL
-    const baseList = DB_BACKED_CATEGORIES[normalizedKey] || [];
-    const mergedMap = new Map();
-
-    baseList.forEach((cat) => {
-      mergedMap.set(cat.slug, { ...cat });
-    });
-
-    // Bổ sung các danh mục thực tế đang có trong danh sách sản phẩm
-    const allProducts = productService.getAllProducts();
-    allProducts.forEach((prod) => {
-      const pGender = (prod.gender || '').toUpperCase();
-      const pNormGender =
-        pGender === 'ACCESSORIES' || pGender === 'UNISEX'
-          ? 'UNISEX'
-          : pGender === 'WOMEN'
-            ? 'WOMEN'
-            : 'MEN';
-
-      if (pNormGender === normalizedKey && prod.subCategory) {
-        if (!mergedMap.has(prod.subCategory)) {
-          mergedMap.set(prod.subCategory, {
-            slug: prod.subCategory,
-            name: prod.subCategoryName || prod.subCategory,
-            group: prod.group || 'Danh Mục Chung',
-            groupSlug: prod.groupSlug || 'chung',
-          });
-        }
-      }
-    });
-
-    // Nếu đã nạp từ API cây danh mục, bổ sung các danh mục con từ cây
-    if (_categoryTreeCache && Array.isArray(_categoryTreeCache)) {
-      const treeRoot = _categoryTreeCache.find((r) => {
-        const rGender = (r.gender || '').toUpperCase();
-        const rNormGender =
-          rGender === 'ACCESSORIES' || rGender === 'UNISEX'
-            ? 'UNISEX'
-            : rGender === 'WOMEN'
-              ? 'WOMEN'
-              : 'MEN';
-        return rNormGender === normalizedKey;
-      });
-
-      if (treeRoot && Array.isArray(treeRoot.groups)) {
-        treeRoot.groups.forEach((grp) => {
-          if (Array.isArray(grp.items)) {
-            grp.items.forEach((it) => {
-              if (!mergedMap.has(it.slug)) {
-                mergedMap.set(it.slug, {
-                  slug: it.slug,
-                  name: it.name,
-                  group: grp.name,
-                  groupSlug: grp.slug,
-                });
-              }
-            });
-          }
-        });
-      }
+    const baseList = _flattenedCache[normalizedKey] || [];
+    // Nếu cache chưa có dữ liệu, kích hoạt tải ngầm từ CSDL
+    if (baseList.length === 0 && !_categoryTreeCache) {
+      this.getCategoryTree().catch(() => {});
     }
-
-    return Array.from(mergedMap.values());
+    return baseList.map((cat) => ({ ...cat }));
   },
 
   /**
-   * Lấy danh mục được nhóm theo tên Group để hiển thị thẻ <optgroup> chuẩn đẹp
+   * [ASYNC] Lấy danh mục được nhóm theo tên Group thực tế từ SQLite
    * @param {'MEN' | 'WOMEN' | 'UNISEX'} gender
-   * @returns {Object.<string, Array<{ slug: string, name: string, group: string, groupSlug: string }>>}
    */
-  getGroupedCategories(gender = 'MEN') {
-    const list = this.getCategoriesByGender(gender);
+  async getGroupedCategories(gender = 'MEN') {
+    const list = await this.getCategoriesByGender(gender);
+    return this.groupList(list);
+  },
+
+  /**
+   * [SYNC] Lấy danh mục nhóm từ bộ nhớ đệm thực tế
+   * @param {'MEN' | 'WOMEN' | 'UNISEX'} gender
+   */
+  getGroupedCategoriesSync(gender = 'MEN') {
+    const list = this.getCategoriesByGenderSync(gender);
+    return this.groupList(list);
+  },
+
+  /**
+   * Helper gom nhóm danh mục theo tên group thực tế
+   */
+  groupList(list) {
     const groups = {};
+    if (!Array.isArray(list)) return groups;
 
     list.forEach((item) => {
       const grp = item.group || 'Danh Mục Khác';
@@ -395,12 +216,43 @@ export const categoryService = {
   },
 
   /**
-   * Tìm danh mục theo slug
+   * [ASYNC] Tìm danh mục theo slug hoặc ID trong CSDL thực tế
    */
-  findCategory(slug, gender = 'MEN') {
-    const list = this.getCategoriesByGender(gender);
-    return list.find((c) => c.slug === slug) || list[0] || null;
+  async findCategory(slugOrId, gender = 'MEN') {
+    const list = await this.getCategoriesByGender(gender);
+    return this.findInList(list, slugOrId);
+  },
+
+  /**
+   * [SYNC] Tìm danh mục theo slug hoặc ID từ bộ nhớ đệm thực tế
+   */
+  findCategorySync(slugOrId, gender = 'MEN') {
+    const list = this.getCategoriesByGenderSync(gender);
+    return this.findInList(list, slugOrId);
+  },
+
+  /**
+   * Helper tìm danh mục trong danh sách phẳng
+   */
+  findInList(list, slugOrId) {
+    if (!slugOrId || !Array.isArray(list) || list.length === 0) return null;
+    const targetSlug = this.getCanonicalSlug(slugOrId);
+    return (
+      list.find(
+        (c) =>
+          c.id === slugOrId ||
+          c.slug === slugOrId ||
+          c.slug === targetSlug
+      ) ||
+      list[0] ||
+      null
+    );
   },
 };
+
+// Tự động kích hoạt nạp danh mục từ CSDL SQLite ngay khi module được import
+if (typeof window !== 'undefined') {
+  categoryService.getCategoryTree().catch(() => {});
+}
 
 export default categoryService;

@@ -40,8 +40,52 @@
     - `git status --porcelain -- backend`: Khớp 100% với baseline.
     - Hash SHA-256 của `backend/data/h2tstore.db`: `114C086018E7D51C0369E70E64799BACBEEA012DA53BC0F99E2D157070F2F53B` (nguyên vẹn 100%).
 
-### [Trạng thái hiện tại - DỪNG THEO YÊU CẦU]:
-- Đã dừng lại sau Giai đoạn 1 theo chỉ thị Mục 10 để người dùng kiểm tra trước khi chuyển sang Giai đoạn 2.
+- **Sửa lỗi sự cố hiển thị (ErrorBoundary) & Vòng lặp đăng xuất khi đổi tài khoản (21/09/2026)**:
+  - **Sự cố 1 (Lỗi trắng trang "Đã Xảy Ra Sự Cố Hiển Thị" do `toast.js`)**:
+    - Nguyên nhân: `showToast` trong `toast.js` chứa lệnh `else if (container.parentElement !== document.body) document.body.appendChild(container);`. Node DOM `<div id="toast-container">` vốn do React render và quản lý trong `StoreLayout.jsx`. Khi gọi `showToast` lúc đăng xuất hoặc đăng nhập, lệnh `appendChild` đã tự ý nhổ phần tử này ra khỏi cây DOM của React gắn sang `body`. Khi React re-render, cây ảo bị lệch với cây thật, gây ngoại lệ DOM `NotFoundError: Failed to execute 'removeChild' on 'Node'` khiến `ErrorBoundary` bị kích hoạt.
+    - Xử lý: Gỡ bỏ việc chuyển cha DOM của `container`. Giữ nguyên vị trí container do React quản lý để không bao giờ phá vỡ cây ảo của React.
+  - **Sự cố 2 (Không thể đăng nhập vào nick khác sau khi đăng xuất do dính `redirect=admin.html`)**:
+    - Nguyên nhân: Khi đăng xuất admin, hệ thống chuyển hướng người dùng về `/login?redirect=admin.html`. Khi người dùng nhập tài khoản khách hàng (role `CUSTOMER`), trang `LoginPage.jsx` phát hiện `redirectParam === 'admin.html'` nên lập tức kích hoạt `authService.logout(false)` trong `useEffect`, dẫn đến tài khoản khách hàng vừa đăng nhập xong bị logout ngay tức khắc.
+    - Xử lý: Chuẩn hóa luồng đăng xuất trong `AdminLayout.jsx`, `AdminPage.jsx`, `SecurityTab.jsx`, `adminAuthService.js` chuyển về `/login` sạch (không gắn `?redirect=admin.html`). Cập nhật `LoginPage.jsx`: nếu tài khoản khách hàng đăng nhập khi URL có `redirect=admin.html`, chuyển hướng họ an toàn về `/profile` và hiển thị thông báo thân thiện thay vì tự động cưỡng chế đăng xuất.
+  - **Tối ưu & nâng cấp giao diện chọn Size & Trạng thái tồn kho tại `ProductDetailPage.jsx` (21/09/2026)**:
+    - Đồng bộ hóa toàn diện hàng nút chọn kích cỡ (`S`, `M`, `L`, `XL`): Thiết kế dạng ô LifeWear đồng kích thước (`min-w-[54px] sm:min-w-[62px] h-11 sm:h-12 rounded-xl`), căn giữa chữ size sắc nét, thanh thoát.
+    - Loại bỏ sự lộn xộn từ các chấm xanh (`● Còn 16`, `● Còn 17`) gây chói mắt và lặp từ "Còn" ở từng nút.
+    - Chuyển thông tin tồn kho thời gian thực sang huy hiệu đồng bộ (`Còn 16 sản phẩm` / `Chỉ còn X sp` / `Hết hàng`) đặt trang nhã ngay cạnh nhãn `Kích cỡ: S` và trong thẻ trạng thái tồn kho thời gian thực bên dưới.
+    - Hiển thị trạng thái hết hàng tinh tế (`line-through` + tag `Hết`) và cảnh báo sắp hết hàng (chấm cam nổi tinh tế).
+    - Thay thế toàn bộ emoji icon (`📦`, `⚡`, `🚫`) bằng bộ icon Vector SVG tối giản, sắc nét.
+
+  - **Sửa lỗi nút Trái tim (Yêu thích) chuyển đỏ và giữ nguyên màu đỏ khi chưa đăng nhập (21/09/2026)**:
+    - Nguyên nhân: `wishlistService.toggleWishlist` là hàm bất đồng bộ (`async`), trả về một `Promise`. Tại `ProductDetailPage.jsx`, hàm `handleToggleWishlist` gọi `setIsWishlisted(saved)` đồng bộ mà không có `await`. Vì một đối tượng `Promise` trong JavaScript luôn mang giá trị chân lý (`truthy`), React lập tức cập nhật state `isWishlisted = Promise` khiến nút chuyển sang màu đỏ (`#E60012` / `text-crimson`). Sau đó `wishlistService` phát hiện chưa đăng nhập và trả về `false`, nhưng do không được `await`, state không bao giờ được cập nhật lại về `false` và bị kẹt màu đỏ vĩnh viễn.
+    - Xử lý: Chuyển `handleToggleWishlist` sang hàm `async / await` chuẩn; bổ sung kiểm tra `authService.getCurrentUser()`, đảm bảo khi chưa đăng nhập thì `isWishlisted` luôn giữ nguyên `false`. Đồng thời trong `wishlistService.js`, phát thông điệp `notifyWishlistUpdated(productId, false)` để toàn bộ nút tim trên toàn hệ thống (`ProductCard.jsx`, thanh dính mobile...) tự động giữ nguyên màu mặc định.
+
+  - **Chuẩn hóa toàn diện hệ thống Category & Product (Single Source of Truth) (22/09/2026)**:
+    - **Cơ sở dữ liệu SQLite**:
+      - Tái cấu trúc bảng `categories` thành 51 dòng chuẩn (3 roots: MEN, WOMEN, UNISEX; 12 nhóm: 4 Nam, 4 Nữ, 4 Phụ kiện; 36 danh mục lá).
+      - Xóa bỏ hậu tố `-nam`/`-nu` khỏi các slug; tách Phụ kiện thành 4 nhóm chuẩn (`tui-balo`, `mu-non`, `that-lung-vi`, `giay-dep-vo`) và bổ sung 4 danh mục phụ kiện còn thiếu (`tui-deo-cheo`, `mu-bucket`, `vi-da-nho-gon`, `tat-khang-khuan`).
+      - Bổ sung cột khóa ngoại `category_id` vào bảng `products` tham chiếu trực tiếp `categories(id)`.
+      - Viết và chạy script `backend/scripts/migrate_categories_and_products.py`: Di chuyển thành công 29/29 sản phẩm sang `category_id` hợp lệ (0 nulls), đồng bộ chuẩn hóa các cột văn bản (`sub_category`, `sub_category_name`, `product_group`, `group_slug`, `gender`).
+    - **Backend Spring Boot**:
+      - `Product.java`: Khai báo `@ManyToOne @JoinColumn(name = "category_id") private Category category;` kèm getters/setters `categoryId`.
+      - DTOs: Cập nhật `ProductResponseDto`, `CreateProductAdminRequest`, `UpdateProductAdminRequest` chứa trường `categoryId`.
+      - `AdminService.java`: Tự động suy diễn và liên kết `category` khi thêm mới/sửa sản phẩm qua `resolveCategory()`, hỗ trợ linh hoạt cả categoryId lẫn slug lịch sử.
+      - `ProductService.java` & `ProductController.java`: Hỗ trợ lọc sản phẩm đa năng theo `categoryId`, `subCategory`, `category` (alias), `groupSlug`, `gender`.
+      - `DataSeeder.java`: Đồng bộ hóa khởi tạo 51 categories chuẩn và liên kết khóa ngoại khi seed sản phẩm.
+    - **Frontend React**:
+      - `categoryService.js`: Chuyển sang cơ chế nạp động từ REST API `/api/categories` với TTL cache 5 phút, `clearCache()`, bộ chuyển đổi slug cũ `LEGACY_SLUG_MAP` và các helper đồng bộ chống giật giao diện (`getCategoriesByGenderSync`, `getGroupedCategoriesSync`).
+      - `AddProductModal.jsx`: Nạp động danh mục phân cấp theo giới tính từ `categoryService`, gửi `categoryId` lên backend khi lưu.
+      - `CatalogPage.jsx`: Tự động nạp cây phân loại động `menuTaxonomy`, hỗ trợ lọc chính xác theo `categoryId`, hỗ trợ chéo `ACCESSORIES`/`UNISEX`.
+      - `Header.jsx`: Nạp động danh mục cho Mega Dropdown Desktop (Nam, Nữ, Phụ kiện) và Accordion Mobile, xóa bỏ hoàn toàn dữ liệu tĩnh cứng.
+    - **Kiểm thử & Biên dịch**:
+      - Backend: Chạy kiểm thử tự động `ProductControllerTest` đạt 11/11 tests pass (100%).
+      - Frontend: Biên dịch `npm --prefix frontend run build` thành công 100% (0 lỗi).
+
+### [Trạng thái hiện tại]:
+- Đã khắc phục triệt để lỗi phân cấp danh mục không khớp giữa CSDL, Admin và Menu người dùng.
+- Toàn bộ 29 sản phẩm hiện tại đã được liên kết khóa ngoại `category_id` chuẩn trong CSDL SQLite.
+- Giao diện người dùng (Header, Catalog, AddProductModal) hoàn toàn đồng bộ động với CSDL.
+- Đã khắc phục triệt để lỗi sập màn hình ErrorBoundary và lỗi đăng nhập tài khoản khác sau khi đăng xuất.
+- Đã khắc phục triệt để lỗi nút tim yêu thích bị kẹt màu đỏ khi chưa đăng nhập.
+- Đã build kiểm tra thành công 100% (`npm run build` & `mvn test -Dtest=ProductControllerTest`).
 
 ### [Quy chuẩn kỹ thuật mới]:
 - Frontend là Single Page Application (Vite 5 + React 18 + React Router v6 + Tailwind CSS v3.4), chạy tại cổng 5500.
@@ -507,4 +551,8 @@
 | [`membershipService.js`](file:///d:/H2TSTORE/frontend/js/services/membershipService.js)                                                 | Hàm `redeemPoints` gọi trực tiếp `POST /api/vouchers/redeem` lưu voucher vào bảng `user_vouchers` SQLite             |
 | [`header.js`](file:///d:/H2TSTORE/frontend/js/components/header.js)                                                                       | Chuẩn hóa badge giỏ hàng nền đỏ Crimson `#E60012` chữ trắng, ẩn triệt để khi = 0 và hiện số lượng khi > 0         |
 | [`SecurityConfig.java`](file:///d:/H2TSTORE/backend/src/main/java/com/h2t/store/security/SecurityConfig.java)                             | Cấu hình `permitAll` cho `/api/reviews/**`, `/api/wishlist/**`, `/api/support/**`                                   |
+| [`categoryService.js`](file:///d:/H2TSTORE/frontend/src/services/categoryService.js)                                                   | Chuẩn hóa danh mục LifeWear, loại bỏ trùng lặp slug nam/nữ, thêm LEGACY_SLUG_MAP tương thích ngược dữ liệu SQLite |
+| [`AddProductModal.jsx`](file:///d:/H2TSTORE/frontend/src/pages/admin/tabs/AddProductModal.jsx)                                           | Đồng bộ danh mục thêm/sửa sản phẩm Admin 1:1 với Mega Menu, map slug cũ về canonicalSlug                          |
+| [`CatalogPage.jsx`](file:///d:/H2TSTORE/frontend/src/pages/store/CatalogPage.jsx)                                                         | Hỗ trợ lọc sản phẩm theo canonicalSlug tương thích cả sản phẩm dùng slug cũ và mới                                  |
 | [`activeContext.md`](file:///d:/H2TSTORE/activeContext.md)                                                                                | Đồng bộ toàn bộ tiến độ, cấu trúc bảng CSDL, và kết quả nghiệm thu mới nhất                                         |
+

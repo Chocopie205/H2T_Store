@@ -203,9 +203,7 @@ export default function AdminLayout({ activeTab = 'dashboard', onTabChange, chil
   const currentTabObj = navItems.find((n) => n.id === activeTab) || navItems[0];
 
   const handleLogout = () => {
-    authService.logout();
-    adminAuthService.logout('/login?redirect=admin.html');
-    navigate('/login?redirect=admin.html');
+    adminAuthService.logout('/login');
   };
 
   return (

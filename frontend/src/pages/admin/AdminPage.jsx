@@ -155,7 +155,7 @@ export default function AdminPage() {
         {activeTab === 'reviews' && <ReviewsModerationTab />}
         {activeTab === 'analytics' && <AnalyticsTab onNavigateTab={handleTabChange} />}
         {activeTab === 'security' && (
-          <SecurityTab onLogout={() => navigate('/login?redirect=admin.html')} />
+          <SecurityTab onLogout={() => navigate('/login')} />
         )}
       </ErrorBoundary>
     </AdminLayout>

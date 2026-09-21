@@ -95,15 +95,51 @@ public class ProductControllerTest {
     }
 
     @Test
-    @DisplayName("GET /api/categories - Lấy toàn bộ cây danh mục chuẩn frontend")
+    @DisplayName("GET /api/categories - Lấy toàn bộ cây danh mục chuẩn frontend (51 categories)")
     void testGetCategoryTree() throws Exception {
         mockMvc.perform(get("/api/categories")
                         .accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success", is(true)))
                 .andExpect(jsonPath("$.data", hasSize(3)))
-                .andExpect(jsonPath("$.data[0].groups", hasSize(greaterThanOrEqualTo(1))))
-                .andExpect(jsonPath("$.data[0].groups[0].items", hasSize(greaterThanOrEqualTo(1))));
+                // Root 1: Men (4 groups)
+                .andExpect(jsonPath("$.data[0].id", is("men")))
+                .andExpect(jsonPath("$.data[0].groups", hasSize(4)))
+                // Root 2: Women (4 groups)
+                .andExpect(jsonPath("$.data[1].id", is("women")))
+                .andExpect(jsonPath("$.data[1].groups", hasSize(4)))
+                // Root 3: Accessories (4 groups)
+                .andExpect(jsonPath("$.data[2].id", is("accessories")))
+                .andExpect(jsonPath("$.data[2].groups", hasSize(4)))
+                // Verify new accessory items exist
+                .andExpect(jsonPath("$.data[2].groups[*].items[*].slug", hasItems(
+                        "tui-deo-cheo", "mu-bucket", "vi-da-nho-gon", "tat-khang-khuan"
+                )));
+    }
+
+    @Test
+    @DisplayName("GET /api/products - Kiểm tra categoryId đã liên kết trong danh sách sản phẩm")
+    void testProductsHaveCategoryId() throws Exception {
+        mockMvc.perform(get("/api/products")
+                        .param("page", "0")
+                        .param("size", "20")
+                        .accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success", is(true)))
+                .andExpect(jsonPath("$.data.content[0].categoryId", notNullValue()));
+    }
+
+    @Test
+    @DisplayName("GET /api/products - Lọc sản phẩm theo categoryId và category slug")
+    void testFilterProductsByCategory() throws Exception {
+        // Lọc theo category slug: ao-khoac-gio
+        mockMvc.perform(get("/api/products")
+                        .param("category", "ao-khoac-gio")
+                        .accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success", is(true)))
+                .andExpect(jsonPath("$.data.content", hasSize(greaterThanOrEqualTo(1))))
+                .andExpect(jsonPath("$.data.content[0].categoryId", is("m-windbreakers")));
     }
 
     @Test

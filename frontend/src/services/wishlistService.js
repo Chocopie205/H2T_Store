@@ -127,6 +127,7 @@ export const wishlistService = {
 
     const user = authService.getCurrentUser();
     if (!user) {
+      notifyWishlistUpdated(productId, false);
       if (showNotification) {
         showToast({
           title: 'Yêu cầu đăng nhập',

@@ -60,6 +60,7 @@ public class DataSeeder implements CommandLineRunner {
     @Override
     public void run(String... args) throws Exception {
         fixUserVouchersTableSchema();
+        fixCategoriesAndProductsSchema();
         seedCategories();
         if (seedProductsEnabled) {
             seedProducts();
@@ -109,6 +110,38 @@ public class DataSeeder implements CommandLineRunner {
         }
     }
 
+    private void fixCategoriesAndProductsSchema() {
+        try (Connection conn = dataSource.getConnection();
+             Statement stmt = conn.createStatement()) {
+            stmt.execute("CREATE TABLE IF NOT EXISTS categories (" +
+                    "id VARCHAR(255) PRIMARY KEY, " +
+                    "name VARCHAR(255) NOT NULL, " +
+                    "slug VARCHAR(255) NOT NULL, " +
+                    "gender VARCHAR(255), " +
+                    "parent_id VARCHAR(255) REFERENCES categories(id));");
+
+            ResultSet rs = stmt.executeQuery("PRAGMA table_info(products)");
+            boolean hasCategoryId = false;
+            boolean productsTableExists = false;
+            while (rs.next()) {
+                productsTableExists = true;
+                if ("category_id".equalsIgnoreCase(rs.getString("name"))) {
+                    hasCategoryId = true;
+                    break;
+                }
+            }
+            rs.close();
+
+            if (productsTableExists && !hasCategoryId) {
+                log.info("Bổ sung cột category_id vào bảng products...");
+                stmt.execute("ALTER TABLE products ADD COLUMN category_id TEXT REFERENCES categories(id);");
+                log.info("Đã bổ sung cột category_id vào bảng products thành công.");
+            }
+        } catch (Exception e) {
+            log.warn("Lưu ý khi kiểm tra schema categories/products: {}", e.getMessage());
+        }
+    }
+
     private void seedEmployees() {
         if (employeeRepository.count() > 0) {
             log.info("Employees đã tồn tại ({} nhân sự), bỏ qua seed.", employeeRepository.count());
@@ -135,70 +168,91 @@ public class DataSeeder implements CommandLineRunner {
     }
 
     private void seedCategories() {
-        if (categoryRepository.count() > 0) {
-            log.info("Categories đã tồn tại ({} danh mục), bỏ qua seed danh mục.", categoryRepository.count());
+        if (categoryRepository.count() == 51) {
+            log.info("Categories đã đủ 51 danh mục chuẩn LifeWear, bỏ qua seed danh mục.");
             return;
         }
 
-        log.info("Đang nạp cây danh mục (Categories)...");
+        log.info("Đang nạp cây danh mục chuẩn (51 Categories)...");
+        // 1. ROOTS
         Category root_men = saveCategory("men", "Thời Trang Nam", "nam", "MEN", null);
-        Category grp_m_1 = saveCategory("group-m-ao-nam", "Áo Nam", "ao-nam", "MEN", root_men);
-        saveCategory("m-tshirts", "Áo Thun & Polo", "ao-thun-nam", "MEN", grp_m_1);
-        saveCategory("m-shirts", "Áo Sơ Mi", "ao-so-mi-nam", "MEN", grp_m_1);
-        saveCategory("m-sweatshirts", "Áo Nỉ & Hoodie", "ao-ni-hoodie-nam", "MEN", grp_m_1);
-        saveCategory("m-knitwear", "Áo Len & Cardigan", "ao-len-nam", "MEN", grp_m_1);
-        Category grp_m_2 = saveCategory("group-m-quan-nam", "Quần Nam", "quan-nam", "MEN", root_men);
-        saveCategory("m-jeans", "Quần Jean & Denim", "quan-jean-nam", "MEN", grp_m_2);
-        saveCategory("m-chinos", "Quần Kaki & Quần Âu", "quan-kaki-nam", "MEN", grp_m_2);
-        saveCategory("m-shorts", "Quần Short", "quan-short-nam", "MEN", grp_m_2);
-        saveCategory("m-joggers", "Quần Jogger & Thể Thao", "quan-jogger-nam", "MEN", grp_m_2);
-        Category grp_m_3 = saveCategory("group-m-ao-khoac-nam", "Áo Khoác Nam", "ao-khoac-nam", "MEN", root_men);
-        saveCategory("m-windbreakers", "Áo Khoác Gió & Phao", "ao-khoac-gio-nam", "MEN", grp_m_3);
-        saveCategory("m-blazers", "Áo Blazer & Vest", "ao-blazer-nam", "MEN", grp_m_3);
-        saveCategory("m-bomber", "Áo Bomber & Khoác Bò", "ao-bomber-nam", "MEN", grp_m_3);
-        Category grp_m_4 = saveCategory("group-m-mac-nha-the-thao", "Mặc Nhà & Thể Thao", "mac-nha-the-thao", "MEN", root_men);
-        saveCategory("m-loungewear", "Đồ Mặc Nhà & Pyjama", "do-mac-nha-nam", "MEN", grp_m_4);
-        saveCategory("m-sportswear", "Đồ Thể Thao Nam", "do-the-thao-nam", "MEN", grp_m_4);
-        saveCategory("m-underwear", "Đồ Lót & Tất Vớ", "quan-lot-boxer-nam", "MEN", grp_m_4);
         Category root_women = saveCategory("women", "Thời Trang Nữ", "nu", "WOMEN", null);
+        Category root_accessories = saveCategory("accessories", "Phụ Kiện Tối Giản", "phu-kien", "UNISEX", null);
+
+        // 2. GROUPS & ITEMS - MEN (4 groups, 14 items)
+        Category grp_m_1 = saveCategory("group-m-ao-nam", "Áo Nam", "ao-nam", "MEN", root_men);
+        saveCategory("m-tshirts", "Áo Thun & Polo", "ao-thun", "MEN", grp_m_1);
+        saveCategory("m-shirts", "Áo Sơ Mi", "ao-so-mi", "MEN", grp_m_1);
+        saveCategory("m-sweatshirts", "Áo Nỉ & Hoodie", "ao-ni-hoodie", "MEN", grp_m_1);
+        saveCategory("m-knitwear", "Áo Len & Cardigan", "ao-len-cardigan", "MEN", grp_m_1);
+
+        Category grp_m_2 = saveCategory("group-m-quan-nam", "Quần Nam", "quan-nam", "MEN", root_men);
+        saveCategory("m-jeans", "Quần Jean & Denim", "quan-jean", "MEN", grp_m_2);
+        saveCategory("m-chinos", "Quần Kaki & Quần Âu", "quan-kaki-chino", "MEN", grp_m_2);
+        saveCategory("m-shorts", "Quần Short", "quan-short", "MEN", grp_m_2);
+        saveCategory("m-joggers", "Quần Jogger & Thể Thao", "quan-jogger", "MEN", grp_m_2);
+
+        Category grp_m_3 = saveCategory("group-m-ao-khoac-nam", "Áo Khoác Nam", "ao-khoac-nam", "MEN", root_men);
+        saveCategory("m-windbreakers", "Áo Khoác Gió & Phao", "ao-khoac-gio", "MEN", grp_m_3);
+        saveCategory("m-blazers", "Áo Blazer & Vest", "blazer-vest", "MEN", grp_m_3);
+        saveCategory("m-bomber", "Áo Bomber & Khoác Bò", "ao-bomber-denim", "MEN", grp_m_3);
+
+        Category grp_m_4 = saveCategory("group-m-mac-nha-the-thao", "Mặc Nhà & Thể Thao", "mac-nha-the-thao", "MEN", root_men);
+        saveCategory("m-loungewear", "Đồ Mặc Nhà & Pyjama", "do-mac-nha-pyjama", "MEN", grp_m_4);
+        saveCategory("m-sportswear", "Đồ Thể Thao Nam", "do-the-thao", "MEN", grp_m_4);
+        saveCategory("m-underwear", "Đồ Lót & Tất Vớ", "quan-boxer", "MEN", grp_m_4);
+
+        // 3. GROUPS & ITEMS - WOMEN (4 groups, 14 items)
         Category grp_w_1 = saveCategory("group-w-ao-dam-nu", "Áo & Đầm Nữ", "ao-dam-nu", "WOMEN", root_women);
-        saveCategory("w-dresses", "Đầm Liền & Chân Váy", "dam-lien-nu", "WOMEN", grp_w_1);
+        saveCategory("w-dresses", "Đầm Liền & Chân Váy", "dam-lien", "WOMEN", grp_w_1);
         saveCategory("w-shirts", "Áo Sơ Mi & Áo Kiểu", "ao-so-mi-nu", "WOMEN", grp_w_1);
         saveCategory("w-tshirts", "Áo Thun & Croptop", "ao-thun-nu", "WOMEN", grp_w_1);
-        saveCategory("w-knitwear", "Áo Len & Dệt Kim", "ao-det-kim-nu", "WOMEN", grp_w_1);
+        saveCategory("w-knitwear", "Áo Len & Dệt Kim", "ao-len-det-kim", "WOMEN", grp_w_1);
+
         Category grp_w_2 = saveCategory("group-w-quan-nu", "Quần Nữ", "quan-nu", "WOMEN", root_women);
         saveCategory("w-jeans", "Quần Jean Nữ", "quan-jean-nu", "WOMEN", grp_w_2);
-        saveCategory("w-trousers", "Quần Tây & Ống Rộng", "quan-tay-nu", "WOMEN", grp_w_2);
-        saveCategory("w-chinos", "Quần Kaki & Baggy", "quan-kaki-nu", "WOMEN", grp_w_2);
+        saveCategory("w-trousers", "Quần Tây & Ống Rộng", "quan-tay-ong-suong", "WOMEN", grp_w_2);
+        saveCategory("w-chinos", "Quần Kaki & Baggy", "quan-kaki-baggy", "WOMEN", grp_w_2);
         saveCategory("w-shorts", "Quần Short Nữ", "quan-short-nu", "WOMEN", grp_w_2);
+
         Category grp_w_3 = saveCategory("group-w-ao-khoac-nu", "Áo Khoác Nữ", "ao-khoac-nu", "WOMEN", root_women);
-        saveCategory("w-blazers", "Áo Blazer & Vest Nữ", "ao-blazer-nu", "WOMEN", grp_w_3);
-        saveCategory("w-cardigans", "Áo Khoác Cardigan", "ao-cardigan-nu", "WOMEN", grp_w_3);
+        saveCategory("w-blazers", "Áo Blazer & Vest Nữ", "blazer-nu", "WOMEN", grp_w_3);
+        saveCategory("w-cardigans", "Áo Khoác Cardigan", "cardigan-nu", "WOMEN", grp_w_3);
         saveCategory("w-downjackets", "Áo Khoác Gió & Phao", "ao-khoac-phao-nu", "WOMEN", grp_w_3);
+
         Category grp_w_4 = saveCategory("group-w-mac-nha-noi-y", "Mặc Nhà & Nội Y", "mac-nha-noi-y", "WOMEN", root_women);
-        saveCategory("w-loungewear", "Đồ Mặc Nhà & Pyjama", "do-mac-nha-nu", "WOMEN", grp_w_4);
-        saveCategory("w-activewear", "Đồ Tập Gym & Yoga", "do-tap-yoga-nu", "WOMEN", grp_w_4);
-        saveCategory("w-bralettes", "Đồ Lót & Bralette", "ao-lot-bralette-nu", "WOMEN", grp_w_4);
-        Category root_accessories = saveCategory("accessories", "Phụ Kiện Tối Giản", "phu-kien", "UNISEX", null);
-        Category grp_a_1 = saveCategory("group-a-phu-kien-do-dung", "Phụ Kiện & Đồ Dùng", "phu-kien-do-dung", "UNISEX", root_accessories);
-        saveCategory("acc-bags", "Túi Canvas & Túi Đeo Chéo", "tui-xach", "UNISEX", grp_a_1);
-        saveCategory("acc-hats", "Mũ Cotton & Khăn Choàng", "mu-khan", "UNISEX", grp_a_1);
-        saveCategory("acc-belts", "Thắt Lưng Da Mộc", "that-lung", "UNISEX", grp_a_1);
-        saveCategory("acc-shoes", "Giày Thể Thao & Dép Minimalist", "giay-dep", "UNISEX", grp_a_1);
+        saveCategory("w-loungewear", "Đồ Mặc Nhà & Pyjama", "pyjama-nu", "WOMEN", grp_w_4);
+        saveCategory("w-activewear", "Đồ Tập Gym & Yoga", "do-tap-gym-yoga", "WOMEN", grp_w_4);
+        saveCategory("w-bralettes", "Đồ Lót & Bralette", "ao-lot-bralette", "WOMEN", grp_w_4);
+
+        // 4. GROUPS & ITEMS - ACCESSORIES (4 groups, 8 items)
+        Category grp_a_1 = saveCategory("group-a-tui-balo", "Túi & Balo", "tui-balo", "UNISEX", root_accessories);
+        saveCategory("acc-bags", "Túi Tote & Canvas", "tui-tote-canvas", "UNISEX", grp_a_1);
+        saveCategory("acc-crossbody", "Túi Đeo Chéo Mini", "tui-deo-cheo", "UNISEX", grp_a_1);
+
+        Category grp_a_2 = saveCategory("group-a-mu-non", "Mũ & Nón", "mu-non", "UNISEX", root_accessories);
+        saveCategory("acc-hats", "Mũ Lưỡi Trai Cotton", "mu-luoi-trai", "UNISEX", grp_a_2);
+        saveCategory("acc-bucket", "Mũ Bucket Chống Nắng", "mu-bucket", "UNISEX", grp_a_2);
+
+        Category grp_a_3 = saveCategory("group-a-that-lung-vi", "Thắt Lưng & Ví", "that-lung-vi", "UNISEX", root_accessories);
+        saveCategory("acc-belts", "Thắt Lưng Da Thật", "that-lung-da", "UNISEX", grp_a_3);
+        saveCategory("acc-wallet", "Ví Da Gập Tối Giản", "vi-da-nho-gon", "UNISEX", grp_a_3);
+
+        Category grp_a_4 = saveCategory("group-a-giay-dep-vo", "Giày & Tất Vớ", "giay-dep-vo", "UNISEX", root_accessories);
+        saveCategory("acc-shoes", "Giày Sneaker Canvas", "giay-sneaker", "UNISEX", grp_a_4);
+        saveCategory("acc-socks", "Tất Vớ Khử Mùi Ag+", "tat-khang-khuan", "UNISEX", grp_a_4);
 
         log.info("Đã nạp thành công {} danh mục.", categoryRepository.count());
     }
 
     private Category saveCategory(String id, String name, String slug, String gender, Category parent) {
-        return categoryRepository.findById(id).orElseGet(() -> {
-            Category cat = new Category();
-            cat.setId(id);
-            cat.setName(name);
-            cat.setSlug(slug);
-            cat.setGender(gender);
-            cat.setParent(parent);
-            return categoryRepository.save(cat);
-        });
+        Category cat = categoryRepository.findById(id).orElseGet(Category::new);
+        cat.setId(id);
+        cat.setName(name);
+        cat.setSlug(slug);
+        cat.setGender(gender);
+        cat.setParent(parent);
+        return categoryRepository.save(cat);
     }
 
     private void seedProducts() {
@@ -762,6 +816,9 @@ public class DataSeeder implements CommandLineRunner {
         p.setGroupSlug(groupSlug);
         p.setSubCategory(subCategory);
         p.setSubCategoryName(subCategoryName);
+        categoryRepository.findBySlug(subCategory)
+                .or(() -> categoryRepository.findById(subCategory))
+                .ifPresent(p::setCategory);
         p.setImages(image);
         p.setMaterial(material);
         p.setIsNew(isNew);

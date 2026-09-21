@@ -35,13 +35,15 @@ public class ProductController {
             @RequestParam(required = false) String gender,
             @RequestParam(required = false) String groupSlug,
             @RequestParam(required = false) String subCategory,
+            @RequestParam(required = false) String category,
             @RequestParam(required = false) String search,
             @RequestParam(required = false) String sort,
             @RequestParam(defaultValue = "0") Integer page,
             @RequestParam(defaultValue = "12") Integer size
     ) {
+        String effectiveCategory = (subCategory != null && !subCategory.isBlank()) ? subCategory : category;
         PageResponse<ProductResponseDto> result = productService.getProducts(
-                gender, groupSlug, subCategory, search, sort, page, size
+                gender, groupSlug, effectiveCategory, search, sort, page, size
         );
         return ResponseEntity.ok(ApiResponse.success("Lấy danh sách sản phẩm thành công", result));
     }
