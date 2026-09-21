@@ -1,6 +1,121 @@
 # Trạng thái hiện tại của dự án H2TSTORE
 
-## 📌 Cập nhật gần nhất: Loại Bỏ Vĩnh Viễn 2 Tài Khoản Demo Khỏi CSDL & Ngăn Tự Động Thêm Lại (20/09/2026)
+## 📌 Cập nhật gần nhất: Hoàn Thành Giai Đoạn 1 - Bảo Mật, Phân Quyền & Chuẩn Hóa API (21/09/2026)
+
+### [Đã hoàn thành]:
+- **Giai đoạn 0 (Khảo sát, Baseline & Mốc phục hồi an toàn)**:
+  - Khảo sát mã nguồn, lưu giữ nguyên vẹn working tree uncommitted (không tự ý commit).
+  - Sao lưu toàn bộ working tree React frontend ra ngoài repo: `..\H2TSTORE_frontend_before_fixlocal` (bỏ `node_modules`).
+  - Sao lưu baseline backend source ra ngoài repo: `..\H2TSTORE_backend_src_baseline` (đã xác minh `git diff --no-index` rỗng 100%).
+  - Ghi nhận baseline git status của backend: `..\H2TSTORE_backend_baseline_status.txt`.
+  - Sao lưu CSDL SQLite: `..\H2TSTORE_db_backup\h2tstore.db.bak_before_fixlocal`.
+  - Ghi nhận SHA-256 baseline của `backend/data/h2tstore.db`: `114C086018E7D51C0369E70E64799BACBEEA012DA53BC0F99E2D157070F2F53B`.
+  - Tạo tài liệu audit dữ liệu: `frontend/DATA_SOURCE_AUDIT.md`.
+- **Giai đoạn 1 (Bảo mật, Phân quyền & Chuẩn hóa API - Mục 2-4 Bổ sung 2)**:
+  - **A-01 + A-04 (Vá lỗ hổng leo quyền)**:
+    - Xây dựng một hàm duy nhất `isAdminRole(role)` (`String(role || '').toUpperCase() === 'ADMIN'`), hỗ trợ cả role chữ thường trong session lẫn chữ hoa từ backend.
+    - Cập nhật `isUserAdmin(user)` chỉ dựa vào `isAdminRole(user.role)`, loại bỏ hoàn toàn các nhánh so khớp email/username (`admin@h2tstore.vn`, `'admin'`).
+    - Rà soát và xóa sạch 100% so khớp email/username admin cứng tại: `Header.jsx`, `LoginPage.jsx`, `AdminPage.jsx`, `cartService.js`, `wishlistService.js`, `WishlistPage.jsx`, `ProfilePage.jsx`, `cacheManager.js`, `authService.js`, `AdminLayout.jsx`, `SecurityTab.jsx`.
+    - Thêm `getAdminAuthHeaders()` và `handleAdminSessionExpired()`: Xóa bỏ hoàn toàn luồng tự login ngầm bằng mật khẩu admin `123456` viết cứng tại các tab admin (`DashboardTab.jsx`, `OrdersTab.jsx`, `AnalyticsTab.jsx`, `ReviewsModerationTab.jsx`, `CustomersTab.jsx`).
+    - Viết unit test chứng minh kịch bản tấn công: Đăng ký email `admin@test.local`, username `admin`, role `customer` -> **không** vào được `/admin`, không có request ngầm.
+  - **A-02 (Dọn dẹp mã chết trong `adminAuthService.js`)**:
+    - Xóa bỏ logic đăng nhập giả lập cục bộ chết (hash SHA-256, `DEFAULT_ADMIN_PASSWORD`, token giả `adm_jwt_*`/`adm_jwt_sync_*`, khóa `h2t_admin_security_store`).
+    - Giữ lại các API thực sự cần thiết (`getCurrentAdmin`, `getConfig`, `getAuditLogs`, `logAudit`, `updateProfile`, `changePassword`, `logout`). `logout` gọi trực tiếp `authService.logout(false)`.
+  - **Mục 4 (Gỡ bỏ thông tin mật khẩu lộ công khai trên giao diện)**:
+    - `LoginPage.jsx`: Gỡ bỏ khung gợi ý và nút tự điền `admin@h2tstore.vn / 123456`. Thay bằng thông báo nhắc nhở trung tính.
+    - `AdminPage.jsx`: Gỡ bỏ dòng thông tin `(admin@h2tstore.vn / 123456)`.
+    - `grep -rnw "123456" frontend/src`: Kết quả **0 matches** (đã xóa sạch 100% mật khẩu cứng).
+    - `grep -rn "admin@h2tstore.vn" frontend/src`: Kết quả **0 matches** trong mã nguồn chạy.
+  - **S-04 (Báo thành công giả & Mật khẩu mặc định tại `CustomersTab.jsx`)**:
+    - `handleResetPassword`: Chuyển sang thông báo trung tính *"Chức năng này hiện chưa khả dụng."* (BE-GAP, backend chưa có endpoint đặt lại mật khẩu); bỏ chữ `(123456)` khỏi tooltip nút.
+    - Form thêm khách hàng: Bỏ mật khẩu mặc định `123456` và `|| '123456'`. Bắt buộc admin nhập mật khẩu tối thiểu 6 ký tự. Ghi nhận trường "hạng thành viên" không được backend lưu.
+  - **U-01, U-02, U-03 (Chuẩn hóa `apiClient` & Upload file)**:
+    - Bổ sung `apiClient.uploadFile(endpoint, formData, options)` hỗ trợ `multipart/form-data` tự sinh boundary hợp lệ.
+    - Cập nhật `AddProductModal.jsx`: Chuyển từ raw `fetch('http://localhost:8080/api/upload')` sang `apiClient.uploadFile('/upload', formData)`.
+    - Cập nhật `CustomersTab.jsx`: Chuyển các lệnh `fetch` sang `apiClient.put` / `apiClient.delete` với headers xác thực chuẩn.
+    - Chuẩn hóa base URL theo biến môi trường `VITE_API_BASE_URL` trong `apiEndpoints.js` và tạo `frontend/.env.example`.
+  - **Biên dịch & Kiểm tra toàn vẹn**:
+    - `npm run build` trong `frontend/` thành công 100% (0 lỗi).
+    - `git diff --no-index backend/src ../H2TSTORE_backend_src_baseline`: Khớp 100% (không sửa bất kỳ dòng Java nào).
+    - `git status --porcelain -- backend`: Khớp 100% với baseline.
+    - Hash SHA-256 của `backend/data/h2tstore.db`: `114C086018E7D51C0369E70E64799BACBEEA012DA53BC0F99E2D157070F2F53B` (nguyên vẹn 100%).
+
+### [Trạng thái hiện tại - DỪNG THEO YÊU CẦU]:
+- Đã dừng lại sau Giai đoạn 1 theo chỉ thị Mục 10 để người dùng kiểm tra trước khi chuyển sang Giai đoạn 2.
+
+### [Quy chuẩn kỹ thuật mới]:
+- Frontend là Single Page Application (Vite 5 + React 18 + React Router v6 + Tailwind CSS v3.4), chạy tại cổng 5500.
+- Khởi chạy toàn bộ hệ thống bằng `npm run dev` ở thư mục gốc (Backend Spring Boot cổng 8080 + Frontend Vite cổng 5500).
+- Bản sao lưu `LEGACY` lưu tại `d:\H2TSTORE_legacy_frontend\` và nhánh git `backup/legacy-frontend` được lưu giữ nguyên vẹn ngoài repo.
+- CSDL backup lưu tại `d:\H2TSTORE_db_backup\h2tstore.db.bak_before_react`.
+- Tuyệt đối không có bất kỳ file Java nào trong `backend/` bị thay đổi.
+- Dữ liệu 100% từ SQLite thật qua Spring Boot REST API, không sử dụng dữ liệu giả/mock.
+
+
+---
+
+- **Nguyên nhân**: File `package.json` ở thư mục gốc và các file cấu hình frontend (`frontend/package.json`, `frontend/tailwind.config.js`, `frontend/postcss.config.js`, `frontend/package-lock.json`) chứa các dấu xung đột git merge (`<<<<<<< HEAD`, `=======`, `>>>>>>>`).
+- **Xử lý**:
+  - Dọn sạch toàn bộ marker xung đột trong `package.json` (giữ kịch bản chuẩn `npm run dev` chạy song song backend & frontend, `dev:backend`, `dev:frontend`, `build:css`, `test:backend`).
+  - Dọn sạch xung đột trong `frontend/package.json`, `frontend/tailwind.config.js` (kết hợp đầy đủ bảng màu Washi/Ink/Editorial và H2T), `frontend/postcss.config.js`.
+  - Tái tạo sạch `frontend/package-lock.json` bằng `npm i --package-lock-only`.
+  - Kiểm tra và xác nhận: `npm run dev` khởi động song song mượt mà (Spring Boot cổng 8080 và Live Server cổng 5500), `npm run build:css` biên dịch thành công 100%.
+
+---
+
+## 📌 Cập nhật trước: Hoàn Thành Sửa Triệt Để 7 Lỗi Theo fixCode.md (21/09/2026)
+
+### 1. Tổng quan các hạng mục đã hoàn thành:
+1. **LỖI 1 (Bảo mật - Mật khẩu Admin)**:
+   - File: [`frontend/js/services/adminAuthService.js`](file:///d:/H2TSTORE/frontend/js/services/adminAuthService.js)
+   - Sửa `init()`: Chỉ khởi tạo config khi chưa từng có (`!stored`). Không so sánh hoặc ghi đè `passwordHash` về mặc định khi admin đã đổi mật khẩu.
+   - Sửa `login()`: Truyền đúng email và password (plaintext) do người dùng nhập trên form vào `apiClient.post('/auth/login', ...)` thay vì hằng số cứng.
+   - Sửa `changePassword()`: Bổ sung `config.customPasswordSet = true;` trước khi lưu vào `localStorage`.
+
+2. **LỖI 2 (Chuyển Quản Lý Nhân Sự sang CSDL SQLite Backend)**:
+   - Backend:
+     - Tạo Entity [`Employee.java`](file:///d:/H2TSTORE/backend/src/main/java/com/h2t/store/entity/Employee.java) (id, name, email, phone, role, department, shift, status, startDate, rating, createdAt).
+     - Tạo JpaRepository [`EmployeeRepository.java`](file:///d:/H2TSTORE/backend/src/main/java/com/h2t/store/repository/EmployeeRepository.java).
+     - Tạo Service [`EmployeeService.java`](file:///d:/H2TSTORE/backend/src/main/java/com/h2t/store/service/EmployeeService.java).
+     - Tạo REST Controller [`EmployeeController.java`](file:///d:/H2TSTORE/backend/src/main/java/com/h2t/store/controller/EmployeeController.java) cung cấp CRUD chuẩn `/api/admin/employees`.
+     - Cập nhật [`DataSeeder.java`](file:///d:/H2TSTORE/backend/src/main/java/com/h2t/store/seeder/DataSeeder.java): Seed 6 nhân sự ban đầu vào bảng `employees` nếu rỗng.
+   - Frontend:
+     - Cập nhật [`frontend/js/pages/admin/tabs/employeesTab.js`](file:///d:/H2TSTORE/frontend/js/pages/admin/tabs/employeesTab.js): Thay thế 100% việc đọc/ghi `localStorage` bằng các lời gọi `apiClient` (`GET`, `POST`, `PUT /api/admin/employees`).
+
+3. **LỖI 3 (Đồng bộ totalSpent trong membershipService.js)**:
+   - File: [`frontend/js/services/membershipService.js`](file:///d:/H2TSTORE/frontend/js/services/membershipService.js)
+   - Trong `getTier()`: Thay đoạn tự tính `totalSpent` (cộng dồn toàn bộ đơn hàng kể cả chưa hoàn tất) bằng `authService.getCurrentUser()?.totalSpent` (được backend tính chính xác từ các đơn `COMPLETED`).
+   - Giữ nguyên 100% logic điểm tiêu dùng (`points`, `bonusPoints`, `spentPoints`, `addPoints()`, `redeemPoints()`), phân hạng Kim Cương/Vàng/Bạc/Thành Viên Mới và không can thiệp vào `UserController.java`.
+
+4. **LỖI 4 (Đăng ký "Báo Hàng Về" lưu CSDL SQLite)**:
+   - Backend:
+     - Tạo Entity [`StockAlert.java`](file:///d:/H2TSTORE/backend/src/main/java/com/h2t/store/entity/StockAlert.java).
+     - Tạo Repository [`StockAlertRepository.java`](file:///d:/H2TSTORE/backend/src/main/java/com/h2t/store/repository/StockAlertRepository.java).
+     - Tạo Controller [`StockAlertController.java`](file:///d:/H2TSTORE/backend/src/main/java/com/h2t/store/controller/StockAlertController.java) nhận `POST /api/stock-alerts`.
+     - Cập nhật [`SecurityConfig.java`](file:///d:/H2TSTORE/backend/src/main/java/com/h2t/store/security/SecurityConfig.java): Permit all cho `/api/stock-alerts/**`.
+   - Frontend:
+     - Cập nhật [`frontend/js/components/backInStockModal.js`](file:///d:/H2TSTORE/frontend/js/components/backInStockModal.js): Gửi dữ liệu đăng ký qua `apiClient.post('/stock-alerts', ...)` thay vì chỉ lưu vào `localStorage`.
+
+5. **LỖI 5 (Dọn dẹp lưu trùng lặp Gallery ảnh sản phẩm)**:
+   - [`frontend/js/pages/admin/tabs/addProductModal.js`](file:///d:/H2TSTORE/frontend/js/pages/admin/tabs/addProductModal.js): Xóa bỏ việc ghi thừa vào `localStorage.setItem('h2t_product_galleries', ...)`.
+   - [`frontend/js/pages/store/productDetail.js`](file:///d:/H2TSTORE/frontend/js/pages/store/productDetail.js): Xóa bỏ Bước 2 fallback đọc từ `h2t_product_galleries` trong hàm `getProductGalleryImages()`.
+
+6. **LỖI 6 (Phản hồi Ticket hỗ trợ đồng bộ ID giữa Client & Server)**:
+   - Backend:
+     - Tạo Entity [`SupportTicketMessage.java`](file:///d:/H2TSTORE/backend/src/main/java/com/h2t/store/entity/SupportTicketMessage.java).
+     - Thêm quan hệ OneToMany `replies` vào [`SupportTicket.java`](file:///d:/H2TSTORE/backend/src/main/java/com/h2t/store/entity/SupportTicket.java).
+     - Tạo Repository [`SupportTicketMessageRepository.java`](file:///d:/H2TSTORE/backend/src/main/java/com/h2t/store/repository/SupportTicketMessageRepository.java).
+     - Bổ sung `addReply()` trong [`SupportTicketService.java`](file:///d:/H2TSTORE/backend/src/main/java/com/h2t/store/service/SupportTicketService.java).
+     - Bổ sung endpoint `POST /api/support/tickets/{id}/replies` trong [`SupportTicketController.java`](file:///d:/H2TSTORE/backend/src/main/java/com/h2t/store/controller/SupportTicketController.java).
+   - Frontend:
+     - Sửa [`frontend/js/services/supportTicketService.js`](file:///d:/H2TSTORE/frontend/js/services/supportTicketService.js): `createTicket()` nhận `backendId = res.data.data.id`; `addReply()` gửi `ticket.backendId` lên endpoint `POST /api/support/tickets/${ticket.backendId}/replies` lưu vào SQLite.
+
+7. **LỖI 7 (Dọn dẹp hàm rỗng trong DataSeeder)**:
+   - [`backend/src/main/java/com/h2t/store/seeder/DataSeeder.java`](file:///d:/H2TSTORE/backend/src/main/java/com/h2t/store/seeder/DataSeeder.java): Xóa bỏ phương thức `syncUserMemberships()` và lời gọi trong `run()`.
+
+---
+
+## 📌 Cập nhật trước: Loại Bỏ Vĩnh Viễn 2 Tài Khoản Demo Khỏi CSDL & Ngăn Tự Động Thêm Lại (20/09/2026)
 
 ### 1. Yêu cầu của người dùng:
 - Xóa bỏ hoàn toàn 2 tài khoản demo ban đầu:

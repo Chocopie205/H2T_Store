@@ -1,118 +1,118 @@
-import React from "react";
-import { ShopProvider, useShop } from "./context/ShopContext";
-import Header from "./components/Header";
-import Footer from "./components/Footer";
-import ProductQuickView from "./components/ProductQuickView";
-import CartDrawer from "./components/CartDrawer";
-import AuthModal from "./components/AuthModal";
+import React, { useEffect } from 'react';
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 
-import HomePage from "./pages/HomePage";
-import CatalogPage from "./pages/CatalogPage";
-import ProductDetailPage from "./pages/ProductDetailPage";
-import CheckoutPage from "./pages/CheckoutPage";
-import WishlistPage from "./pages/WishlistPage";
-import AdminDashboard from "./admin/AdminDashboard";
+// Bố cục khung giao diện (Layouts)
+import StoreLayout from './layouts/StoreLayout.jsx';
 
-import OurStoryPage from "./pages/OurStoryPage";
-import Editorial2026Page from "./pages/Editorial2026Page";
-import SustainabilityPage from "./pages/SustainabilityPage";
-import CareersPage from "./pages/CareersPage";
-import ShippingDeliveryPage from "./pages/ShippingDeliveryPage";
-import ReturnsExchangesPage from "./pages/ReturnsExchangesPage";
-import SizeGuidePage from "./pages/SizeGuidePage";
-import ContactUsPage from "./pages/ContactUsPage";
-import UserProfilePage from "./pages/UserProfilePage";
+// Các trang giao diện bán hàng (Storefront Pages)
+import HomePage from './pages/store/HomePage.jsx';
+import CatalogPage from './pages/store/CatalogPage.jsx';
+import ProductDetailPage from './pages/store/ProductDetailPage.jsx';
+import CheckoutPage from './pages/store/CheckoutPage.jsx';
+import OrdersPage from './pages/store/OrdersPage.jsx';
+import WishlistPage from './pages/store/WishlistPage.jsx';
+import TrackOrderPage from './pages/store/TrackOrderPage.jsx';
+import SizeGuidePage from './pages/store/SizeGuidePage.jsx';
+import FaqPage from './pages/store/FaqPage.jsx';
+import AboutPage from './pages/store/AboutPage.jsx';
+import ContactPage from './pages/store/ContactPage.jsx';
+import LookbookPage from './pages/store/LookbookPage.jsx';
+import CareersPage from './pages/store/CareersPage.jsx';
+import LoginPage from './pages/store/LoginPage.jsx';
+import ProfilePage from './pages/store/ProfilePage.jsx';
+import NotFoundPage from './pages/store/NotFoundPage.jsx';
 
-import { Sparkles, CheckCircle2, X } from "lucide-react";
+// Cổng trang quản trị (Admin Portal)
+import AdminPage from './pages/admin/AdminPage.jsx';
+import ErrorBoundary from './components/ErrorBoundary.jsx';
 
-function MainApp() {
-  const { currentPage, toastMessage, setToastMessage } = useShop();
+/**
+ * Tự động cuộn lên đầu trang khi chuyển đổi tuyến đường URL
+ */
+function ScrollToTop() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathname]);
+  return null;
+}
 
-  const renderPage = () => {
-    switch (currentPage) {
-      case "catalog":
-        return <CatalogPage />;
-      case "pdp":
-        return <ProductDetailPage />;
-      case "checkout":
-        return <CheckoutPage />;
-      case "wishlist":
-        return <WishlistPage />;
-      case "profile":
-        return <UserProfilePage />;
-      case "admin":
-        return <AdminDashboard />;
-      case "our-story":
-        return <OurStoryPage />;
-      case "editorial-2026":
-        return <Editorial2026Page />;
-      case "sustainability":
-        return <SustainabilityPage />;
-      case "careers":
-        return <CareersPage />;
-      case "shipping-delivery":
-        return <ShippingDeliveryPage />;
-      case "returns-exchanges":
-        return <ReturnsExchangesPage />;
-      case "size-guide":
-        return <SizeGuidePage />;
-      case "contact-us":
-        return <ContactUsPage />;
-      case "home":
-      default:
-        return <HomePage />;
-    }
-  };
-
+/**
+ * Điều hướng tương thích ngược cho URL cũ, giữ nguyên tham số tìm kiếm và hash
+ */
+function LegacyRedirect({ to }) {
+  const location = useLocation();
   return (
-    <div className="min-h-screen flex flex-col justify-between bg-h2t-surface text-h2t-dark overflow-x-hidden w-full max-w-full relative">
-      {/* High-End Floating Luxury Toast Notification (Bottom-Right, Zero Header Obstruction) */}
-      {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-[99999] max-w-md w-[calc(100vw-3rem)] sm:w-auto bg-neutral-950/95 backdrop-blur-xl text-white p-4 sm:p-5 rounded-2xl border border-amber-400/40 shadow-2xl flex items-center gap-3.5 transition-all duration-300 transform translate-y-0 animate-fadeIn">
-          <div className="w-9 h-9 rounded-xl bg-amber-400/20 text-amber-400 border border-amber-400/30 flex items-center justify-center shrink-0 shadow-inner">
-            <CheckCircle2 size={20} />
-          </div>
-          
-          <div className="flex-1 pr-2">
-            <span className="text-[9px] font-mono font-black uppercase tracking-[0.2em] text-amber-400 block mb-0.5">
-              H2T ATELIER NOTIFICATION
-            </span>
-            <p className="text-xs font-bold text-neutral-100 uppercase tracking-wider leading-snug">
-              {toastMessage}
-            </p>
-          </div>
-
-          <button
-            onClick={() => setToastMessage && setToastMessage(null)}
-            className="text-neutral-400 hover:text-white p-1.5 rounded-lg hover:bg-neutral-800 transition shrink-0"
-            title="Đóng thông báo"
-          >
-            <X size={16} />
-          </button>
-        </div>
-      )}
-
-      {/* Main Header */}
-      {currentPage !== "admin" && <Header />}
-
-      {/* Main Page View */}
-      <main className="flex-1 w-full max-w-full overflow-x-hidden">{renderPage()}</main>
-
-      {/* Drawers & Modals */}
-      <CartDrawer />
-      <ProductQuickView />
-      <AuthModal />
-
-      {/* Footer */}
-      {currentPage !== "admin" && <Footer />}
-    </div>
+    <Navigate
+      to={{
+        pathname: to,
+        search: location.search,
+        hash: location.hash,
+      }}
+      replace
+    />
   );
 }
 
 export default function App() {
   return (
-    <ShopProvider>
-      <MainApp />
-    </ShopProvider>
+    <ErrorBoundary>
+      <BrowserRouter>
+        <ScrollToTop />
+        <Routes>
+          {/* ================= CÁC TUYẾN ĐƯỜNG BÁN HÀNG (Được bao bọc bởi StoreLayout) ================= */}
+          <Route element={<StoreLayout />}>
+            <Route path="/" element={<HomePage />} />
+            <Route path="/catalog" element={<CatalogPage />} />
+            <Route path="/product-detail" element={<ProductDetailPage />} />
+            <Route path="/product" element={<ProductDetailPage />} />
+            <Route path="/checkout" element={<CheckoutPage />} />
+            <Route path="/orders" element={<OrdersPage />} />
+            <Route path="/wishlist" element={<WishlistPage />} />
+            <Route path="/track-order" element={<TrackOrderPage />} />
+            <Route path="/size-guide" element={<SizeGuidePage />} />
+            <Route path="/faq" element={<FaqPage />} />
+            <Route path="/about" element={<AboutPage />} />
+            <Route path="/contact" element={<ContactPage />} />
+            <Route path="/lookbook" element={<LookbookPage />} />
+            <Route path="/careers" element={<CareersPage />} />
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/profile" element={<ProfilePage />} />
+            <Route path="/404" element={<NotFoundPage />} />
+          </Route>
+
+          {/* ================= CỔNG QUẢN TRỊ VIÊN (Bố cục độc lập) ================= */}
+          <Route path="/admin" element={<AdminPage />} />
+
+          {/* ================= ĐIỀU HƯỚNG TƯƠNG THÍCH NGƯỢC CHO URL CŨ .HTML ================= */}
+          <Route path="/index.html" element={<LegacyRedirect to="/" />} />
+          <Route path="/catalog.html" element={<LegacyRedirect to="/catalog" />} />
+          <Route path="/pages/catalog.html" element={<LegacyRedirect to="/catalog" />} />
+          <Route
+            path="/pages/product-detail.html"
+            element={<LegacyRedirect to="/product-detail" />}
+          />
+          <Route path="/pages/checkout.html" element={<LegacyRedirect to="/checkout" />} />
+          <Route path="/pages/orders.html" element={<LegacyRedirect to="/orders" />} />
+          <Route path="/pages/wishlist.html" element={<LegacyRedirect to="/wishlist" />} />
+          <Route path="/pages/track-order.html" element={<LegacyRedirect to="/track-order" />} />
+          <Route path="/pages/size-guide.html" element={<LegacyRedirect to="/size-guide" />} />
+          <Route path="/pages/faq.html" element={<LegacyRedirect to="/faq" />} />
+          <Route path="/pages/about.html" element={<LegacyRedirect to="/about" />} />
+          <Route path="/pages/contact.html" element={<LegacyRedirect to="/contact" />} />
+          <Route path="/pages/lookbook.html" element={<LegacyRedirect to="/lookbook" />} />
+          <Route path="/pages/careers.html" element={<LegacyRedirect to="/careers" />} />
+          <Route path="/pages/login.html" element={<LegacyRedirect to="/login" />} />
+          <Route path="/pages/profile.html" element={<LegacyRedirect to="/profile" />} />
+          <Route path="/pages/admin.html" element={<LegacyRedirect to="/admin" />} />
+          <Route path="/pages/404.html" element={<LegacyRedirect to="/404" />} />
+
+          {/* ================= TUYẾN ĐƯỜNG DỰ PHÒNG BẮT TẤT CẢ CÁC TRANG KHÔNG TỒN TẠI (404) ================= */}
+          <Route element={<StoreLayout />}>
+            <Route path="*" element={<NotFoundPage />} />
+          </Route>
+        </Routes>
+      </BrowserRouter>
+    </ErrorBoundary>
   );
 }

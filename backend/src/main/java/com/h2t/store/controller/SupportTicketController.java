@@ -55,4 +55,25 @@ public class SupportTicketController {
         }
         return ResponseEntity.ok(ApiResponse.success("OK", List.of()));
     }
+
+    /**
+     * POST /api/support/tickets/{id}/replies
+     * Lưu phản hồi / tin nhắn mới vào CSDL SQLite
+     */
+    @PostMapping("/{id}/replies")
+    public ResponseEntity<ApiResponse<com.h2t.store.entity.SupportTicketMessage>> addReply(
+            @PathVariable Long id,
+            @RequestBody Map<String, String> body) {
+        String sender = body.get("sender");
+        String senderName = body.get("senderName");
+        String text = body.get("text");
+
+        try {
+            com.h2t.store.entity.SupportTicketMessage created = supportTicketService.addReply(id, sender, senderName, text);
+            return ResponseEntity.status(HttpStatus.CREATED)
+                    .body(ApiResponse.success("Gửi phản hồi thành công", created));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(ApiResponse.error(e.getMessage()));
+        }
+    }
 }

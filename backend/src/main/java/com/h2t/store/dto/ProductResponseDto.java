@@ -27,6 +27,7 @@ public class ProductResponseDto {
     private Integer stockQuantity;
     private Boolean active;
     private List<String> sizes = new ArrayList<>();
+    private String sizeStock;
     private List<String> colors = new ArrayList<>();
     private List<String> images = new ArrayList<>();
     private LocalDateTime createdAt;
@@ -58,6 +59,7 @@ public class ProductResponseDto {
         dto.setStockQuantity(product.getStockQuantity());
         dto.setActive(product.getActive());
         dto.setSizes(product.getSizesList());
+        dto.setSizeStock(product.getSizeStock());
         dto.setColors(product.getColorsList());
         dto.setImages(product.getImagesList());
         dto.setCreatedAt(product.getCreatedAt());
@@ -216,6 +218,14 @@ public class ProductResponseDto {
 
     public void setSizes(List<String> sizes) {
         this.sizes = sizes;
+    }
+
+    public String getSizeStock() {
+        return sizeStock;
+    }
+
+    public void setSizeStock(String sizeStock) {
+        this.sizeStock = sizeStock;
     }
 
     public List<String> getColors() {

@@ -1,6 +1,8 @@
 package com.h2t.store.service;
 
 import com.h2t.store.entity.SupportTicket;
+import com.h2t.store.entity.SupportTicketMessage;
+import com.h2t.store.repository.SupportTicketMessageRepository;
 import com.h2t.store.repository.SupportTicketRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -14,9 +16,12 @@ import java.util.Random;
 public class SupportTicketService {
 
     private final SupportTicketRepository supportTicketRepository;
+    private final SupportTicketMessageRepository supportTicketMessageRepository;
 
-    public SupportTicketService(SupportTicketRepository supportTicketRepository) {
+    public SupportTicketService(SupportTicketRepository supportTicketRepository,
+                                SupportTicketMessageRepository supportTicketMessageRepository) {
         this.supportTicketRepository = supportTicketRepository;
+        this.supportTicketMessageRepository = supportTicketMessageRepository;
     }
 
     @Transactional
@@ -52,5 +57,26 @@ public class SupportTicketService {
     public List<SupportTicket> getTicketsByEmail(String email) {
         if (email == null || email.isBlank()) return List.of();
         return supportTicketRepository.findByEmailOrderByCreatedAtDesc(email.trim().toLowerCase());
+    }
+
+    @Transactional
+    public SupportTicketMessage addReply(Long ticketId, String sender, String senderName, String text) {
+        SupportTicket ticket = supportTicketRepository.findById(ticketId)
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy ticket hỗ trợ với ID: " + ticketId));
+
+        if (text == null || text.isBlank()) {
+            throw new IllegalArgumentException("Nội dung phản hồi không được để trống");
+        }
+
+        SupportTicketMessage msg = new SupportTicketMessage(
+                ticket,
+                sender != null ? sender.trim() : "user",
+                senderName != null ? senderName.trim() : "Bạn",
+                text.trim()
+        );
+
+        ticket.setStatus("replied");
+        supportTicketRepository.save(ticket);
+        return supportTicketMessageRepository.save(msg);
     }
 }

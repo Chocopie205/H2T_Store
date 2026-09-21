@@ -29,6 +29,7 @@ public class DataSeeder implements CommandLineRunner {
     private final PasswordEncoder passwordEncoder;
     private final VoucherRepository voucherRepository;
     private final UserVoucherRepository userVoucherRepository;
+    private final EmployeeRepository employeeRepository;
     private final DataSource dataSource;
 
     public DataSeeder(CategoryRepository categoryRepository,
@@ -39,6 +40,7 @@ public class DataSeeder implements CommandLineRunner {
                       PasswordEncoder passwordEncoder,
                       VoucherRepository voucherRepository,
                       UserVoucherRepository userVoucherRepository,
+                      EmployeeRepository employeeRepository,
                       DataSource dataSource) {
         this.categoryRepository = categoryRepository;
         this.productRepository = productRepository;
@@ -48,6 +50,7 @@ public class DataSeeder implements CommandLineRunner {
         this.passwordEncoder = passwordEncoder;
         this.voucherRepository = voucherRepository;
         this.userVoucherRepository = userVoucherRepository;
+        this.employeeRepository = employeeRepository;
         this.dataSource = dataSource;
     }
 
@@ -63,9 +66,9 @@ public class DataSeeder implements CommandLineRunner {
             seedReviews();
         }
         seedUsers();
+        seedEmployees();
         seedVouchers();
         seedUserVouchers();
-        syncUserMemberships();
         log.info("==> DataSeeder hoàn tất kiểm tra và khởi động hệ thống.");
     }
 
@@ -106,10 +109,29 @@ public class DataSeeder implements CommandLineRunner {
         }
     }
 
-    private void syncUserMemberships() {
-        // Bảo tồn nguyên trạng thông tin người dùng (điểm, chi tiêu, hạng hội viên) theo activeContext.md
-        // Tuyệt đối không tự ý reset lại dữ liệu của user trong CSDL
-        log.info("Bảo tồn nguyên vẹn dữ liệu tài khoản người dùng theo activeContext.md.");
+    private void seedEmployees() {
+        if (employeeRepository.count() > 0) {
+            log.info("Employees đã tồn tại ({} nhân sự), bỏ qua seed.", employeeRepository.count());
+            return;
+        }
+
+        List<Employee> initialEmployees = List.of(
+                new Employee("NV-001", "Nguyễn Văn An", "an.nguyen@h2tstore.vn", "0912 888 111",
+                        "Quản Lý Cửa Hàng (Store Manager)", "Quản Lý", "Ca Sáng (08:00 - 16:00)", "ACTIVE", "15/03/2024", "5.0 ⭐"),
+                new Employee("NV-002", "Trần Thị Mai", "mai.tran@h2tstore.vn", "0988 222 333",
+                        "Trưởng Ca Bán Hàng (Supervisor)", "Bán Hàng", "Ca Chiều (14:30 - 22:30)", "ACTIVE", "10/08/2024", "4.9 ⭐"),
+                new Employee("NV-003", "Lê Hoàng Nam", "nam.le@h2tstore.vn", "0977 444 555",
+                        "Chuyên Viên CSKH (Customer Support)", "Chăm Sóc Khách Hàng", "Ca Hành Chính (08:30 - 17:30)", "ACTIVE", "01/11/2024", "4.8 ⭐"),
+                new Employee("NV-004", "Đỗ Thu Trang", "trang.do@h2tstore.vn", "0933 666 777",
+                        "Tư Vấn Phong Cách (Fashion Stylist)", "Bán Hàng", "Ca Sáng (08:00 - 16:00)", "ACTIVE", "05/01/2025", "4.9 ⭐"),
+                new Employee("NV-005", "Phạm Quốc Bảo", "bao.pham@h2tstore.vn", "0905 999 888",
+                        "Kiểm Soát Kho Hàng (Inventory Lead)", "Kho & Tiếp Vận", "Ca Hành Chính (08:30 - 17:30)", "OFF", "20/06/2024", "4.7 ⭐"),
+                new Employee("NV-006", "Vũ Thị Lan", "lan.vu@h2tstore.vn", "0944 555 666",
+                        "Thu Ngân & Kế Toán Quầy (Cashier)", "Thu Ngân", "Ca Chiều (14:30 - 22:30)", "ACTIVE", "12/09/2025", "4.8 ⭐")
+        );
+
+        employeeRepository.saveAll(initialEmployees);
+        log.info("Đã seed thành công {} nhân sự ban đầu vào CSDL SQLite.", initialEmployees.size());
     }
 
     private void seedCategories() {

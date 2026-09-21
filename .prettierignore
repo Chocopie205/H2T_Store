@@ -1,0 +1,13 @@
+node_modules
+dist
+build
+target
+backend/target
+backend/data
+*.db
+*.db-journal
+*.log
+.git
+.agents
+package-lock.json
+frontend/package-lock.json

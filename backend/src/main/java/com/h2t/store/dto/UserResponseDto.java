@@ -92,7 +92,7 @@ public class UserResponseDto {
             dto.setTitle(v.getTitle());
             dto.setDescription(v.getDescription());
             dto.setExpiry(v.getExpiry());
-            dto.setIsUsed(true);
+            dto.setIsUsed(uv.isUsed());
             return dto;
         }
 

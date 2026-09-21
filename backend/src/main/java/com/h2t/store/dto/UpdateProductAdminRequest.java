@@ -19,6 +19,7 @@ public class UpdateProductAdminRequest {
     private Integer stockQuantity;
     private Boolean active;
     private List<String> sizes;
+    private String sizeStock;
     private List<String> colors;
     private List<String> images;
 
@@ -55,6 +56,8 @@ public class UpdateProductAdminRequest {
     public void setActive(Boolean active) { this.active = active; }
     public List<String> getSizes() { return sizes; }
     public void setSizes(List<String> sizes) { this.sizes = sizes; }
+    public String getSizeStock() { return sizeStock; }
+    public void setSizeStock(String sizeStock) { this.sizeStock = sizeStock; }
     public List<String> getColors() { return colors; }
     public void setColors(List<String> colors) { this.colors = colors; }
     public List<String> getImages() { return images; }

@@ -7,6 +7,7 @@ backend/data/*.db-journal
 
 # Frontend node dependencies
 frontend/node_modules/
+frontend/dist/
 frontend/.pnpm-store/
 node_modules/
 

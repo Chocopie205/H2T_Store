@@ -35,6 +35,10 @@ public class SupportTicket {
     @Column(name = "created_at")
     private LocalDateTime createdAt = LocalDateTime.now();
 
+    @OneToMany(mappedBy = "ticket", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
+    @OrderBy("createdAt ASC")
+    private java.util.List<SupportTicketMessage> replies = new java.util.ArrayList<>();
+
     public SupportTicket() {
     }
 
@@ -119,5 +123,13 @@ public class SupportTicket {
 
     public void setCreatedAt(LocalDateTime createdAt) {
         this.createdAt = createdAt;
+    }
+
+    public java.util.List<SupportTicketMessage> getReplies() {
+        return replies;
+    }
+
+    public void setReplies(java.util.List<SupportTicketMessage> replies) {
+        this.replies = replies;
     }
 }

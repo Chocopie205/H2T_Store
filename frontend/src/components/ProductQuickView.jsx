@@ -1,262 +1,278 @@
-import React, { useState } from 'react';
-import { useShop } from '../context/ShopContext';
-import { X, Heart, ShoppingBag, ArrowRight, Check } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
+import { cartService } from '../services/cartService.js';
+import { showToast } from '../utils/toast.js';
 
 export default function ProductQuickView() {
-  const {
-    quickViewProduct,
-    setQuickViewProduct,
-    addToCart,
-    toggleWishlist,
-    isInWishlist,
-    viewProductDetail,
-    formatVND,
-    language
-  } = useShop();
+  const [product, setProduct] = useState(null);
+  const [isOpen, setIsOpen] = useState(false);
+  const [selectedColor, setSelectedColor] = useState({ name: 'Tiêu chuẩn', hex: '#1A1A1A' });
+  const [selectedSize, setSelectedSize] = useState('M');
 
-  const [selectedColor, setSelectedColor] = useState(null);
-  const [selectedSize, setSelectedSize] = useState(null);
-  const [quantity, setQuantity] = useState(1);
+  useEffect(() => {
+    const handleOpen = (prod) => {
+      if (!prod) return;
+      setProduct(prod);
 
-  if (!quickViewProduct) return null;
+      const colors =
+        prod.colors && prod.colors.length > 0
+          ? prod.colors.map((c) =>
+              typeof c === 'string'
+                ? { name: c, hex: c }
+                : { name: c.name || 'Mặc định', hex: c.hex || '#1A1A1A' }
+            )
+          : [{ name: 'Tiêu chuẩn', hex: '#1A1A1A' }];
+      setSelectedColor(colors[0]);
 
-  const product = quickViewProduct;
-  const activeColor = selectedColor || product.colors[0]?.name;
-  const activeSize = selectedSize || product.sizes[0];
-  const isFavorite = isInWishlist(product.id);
+      const sizes = prod.sizes && prod.sizes.length > 0 ? prod.sizes : ['S', 'M', 'L', 'XL'];
+      setSelectedSize(sizes[0]);
 
-  const handleAddToCart = () => {
-    addToCart(product, activeColor, activeSize, quantity);
-    setQuickViewProduct(null);
+      setIsOpen(true);
+      document.body.style.overflow = 'hidden';
+    };
+
+    window.openProductQuickView = handleOpen;
+    window.productQuickView = {
+      open: handleOpen,
+      close: () => {
+        setIsOpen(false);
+        document.body.style.overflow = '';
+      },
+    };
+
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape' && isOpen) {
+        handleClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      delete window.openProductQuickView;
+      delete window.productQuickView;
+    };
+  }, [isOpen]);
+
+  const handleClose = () => {
+    setIsOpen(false);
+    document.body.style.overflow = '';
   };
 
-  const discountPercent = product.originalPrice
-    ? Math.round(
-        ((product.originalPrice - product.price) / product.originalPrice) * 100,
-      )
-    : null;
+  const handleAddToCart = async () => {
+    if (!product) return;
+    try {
+      const images =
+        product.images && product.images.length > 0
+          ? product.images
+          : [
+              product.coverImage ||
+                product.image ||
+                product.thumbnail ||
+                'https://images.unsplash.com/photo-1521572267360-ee0c2909d518?q=80&w=800&auto=format&fit=crop',
+            ];
 
-  const getBadgeInfo = () => {
-    if (!product.tag) return null;
-    const tagUpper = product.tag.toUpperCase();
-    if (tagUpper === "MALL" || tagUpper === "EDITORIAL CHOICE") {
-      return { label: "Mall", isMall: true };
+      await cartService.addItem({
+        id: product.id,
+        name: product.name,
+        price: product.price,
+        image: images[0],
+        color: selectedColor.name || selectedColor.hex || '#1A1A1A',
+        size: selectedSize,
+        quantity: 1,
+      });
+
+      showToast(
+        `Đã thêm ${product.name} (Màu: ${selectedColor.name} / Size: ${selectedSize}) vào giỏ hàng!`,
+        'success'
+      );
+      handleClose();
+
+      if (typeof window !== 'undefined' && window.cartDrawer) {
+        window.cartDrawer.open();
+      }
+    } catch (err) {
+      showToast(err.message || 'Vui lòng đăng nhập để thêm sản phẩm vào giỏ hàng', 'info');
     }
-    if (
-      tagUpper === "BEST SELLER" ||
-      tagUpper === "YÊU THÍCH+" ||
-      tagUpper === "YEU THICH+"
-    ) {
-      return { label: "Yêu thích+", isMall: false };
-    }
-    if (
-      tagUpper === "NEW ARRIVAL" ||
-      tagUpper === "HOT" ||
-      tagUpper === "LIMITED" ||
-      tagUpper === "CLASSIC"
-    ) {
-      return { label: "Yêu thích+", isMall: false };
-    }
-    return { label: product.tag, isMall: false };
   };
 
-  const badgeInfo = getBadgeInfo();
+  if (!isOpen || !product) return null;
+
+  const formatVND = (num) => new Intl.NumberFormat('vi-VN').format(num) + '₫';
+  const images =
+    product.images && product.images.length > 0
+      ? product.images
+      : [
+          product.coverImage ||
+            product.image ||
+            product.thumbnail ||
+            'https://images.unsplash.com/photo-1521572267360-ee0c2909d518?q=80&w=800&auto=format&fit=crop',
+        ];
+
+  const colorsList =
+    product.colors && product.colors.length > 0
+      ? product.colors.map((c) =>
+          typeof c === 'string'
+            ? { name: c, hex: c }
+            : { name: c.name || 'Mặc định', hex: c.hex || '#1A1A1A' }
+        )
+      : [{ name: 'Tiêu chuẩn', hex: '#1A1A1A' }];
+
+  const sizesList =
+    product.sizes && product.sizes.length > 0 ? product.sizes : ['S', 'M', 'L', 'XL'];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 font-sans text-black">
-      {/* Fade Overlay Backdrop */}
+    <div
+      id="h2t-quick-view-modal"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/60 backdrop-blur-xs transition-opacity duration-300"
+      onClick={(e) => {
+        if (e.target.id === 'h2t-quick-view-modal') handleClose();
+      }}
+    >
       <div
-        className="fixed inset-0 bg-black/70 backdrop-blur-sm transition-opacity animate-fadeIn"
-        onClick={() => setQuickViewProduct(null)}
-      />
-
-      {/* Slide/Fade Modal Box */}
-      <div className="relative bg-white w-full max-w-4xl max-h-[90vh] overflow-y-auto shadow-2xl z-10 grid grid-cols-1 md:grid-cols-2 border border-neutral-200 animate-fadeIn">
-        {/* Close Button */}
-        <button
-          onClick={() => setQuickViewProduct(null)}
-          className="absolute top-4 right-4 p-2 text-black hover:text-neutral-600 z-20 bg-white/90 backdrop-blur-sm border border-neutral-200 transition"
-        >
-          <X size={20} />
-        </button>
-
+        id="quick-view-dialog"
+        className="bg-white w-full max-w-3xl rounded-3xl overflow-hidden shadow-2xl border border-stone-200 flex flex-col md:flex-row transform transition-all duration-300 max-h-[90vh]"
+      >
         {/* Left: Product Image */}
-        <div className="bg-[#FAFAFA] aspect-[4/5] relative overflow-hidden">
+        <div className="md:w-1/2 bg-stone-100 relative min-h-[300px] md:min-h-[440px] flex items-center justify-center">
           <img
-            src={product.image}
+            id="qv-main-image"
+            src={images[0]}
             alt={product.name}
-            className="w-full h-full object-cover object-center"
+            className="w-full h-full object-cover max-h-[440px]"
           />
-
-          {/* Chỉ hiện mác khi sản phẩm ĐƯỢC GIẢM GIÁ */}
-          {discountPercent ? (
-            <>
-              {/* Top-Left Ribbon: Mác SALE đỏ rực rỡ nổi bật gập mép 3D */}
-              <div className="absolute top-3 -left-1 z-10 select-none pointer-events-none filter drop-shadow-sm">
-                <div className="relative inline-flex items-center text-white text-xs font-black px-2.5 py-1 rounded-r-[4px] shadow-md tracking-wider leading-none bg-gradient-to-r from-[#d0011b] via-[#e01a24] to-[#f53d2d]">
-                  <span className="drop-shadow-[0_1px_1px_rgba(0,0,0,0.5)]">
-                    SALE
-                  </span>
-                  <span className="absolute -bottom-[4px] left-0 w-0 h-0 border-t-[4px] border-l-[4px] border-l-transparent border-t-[#6b020d]" />
-                </div>
-              </div>
-
-              {/* Top-Right Yellow Discount Badge */}
-              <div className="absolute top-0 right-0 z-10 select-none pointer-events-none filter drop-shadow-sm">
-                <div className="bg-gradient-to-b from-[#ffd839] via-[#ffe14c] to-[#ffcd20] px-2.5 pt-1 pb-1.5 rounded-bl-[6px] flex items-center gap-1 shadow-md border-b-2 border-l border-[#e6ad0e]">
-                  <span className="text-[#d0011b] flex items-center justify-center">
-                    <svg
-                      className="w-4 h-4 fill-[#d0011b] filter drop-shadow-[0_1px_1px_rgba(255,255,255,0.4)]"
-                      viewBox="0 0 24 24"
-                    >
-                      <path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10 10-4.5 10-10S17.5 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm.5-13H11v6l5.2 3.2.8-1.3-4.5-2.7V7z" />
-                      <path d="M4.5 3.5L2 6l1.4 1.4L6 4.9 4.5 3.5zm15 0L18 4.9l2.6 2.5L22 6l-2.5-2.5z" />
-                    </svg>
-                  </span>
-                  <span className="text-[#d0011b] text-xs sm:text-[13px] font-black tracking-tight leading-none drop-shadow-[0_1px_1px_rgba(255,255,255,0.6)]">
-                    -{discountPercent}%
-                  </span>
-                </div>
-              </div>
-            </>
-          ) : null}
+          <div className="absolute top-3 left-3 bg-white/90 backdrop-blur-xs px-2.5 py-1 rounded-full text-[10px] font-mono font-semibold uppercase text-ink">
+            {product.subCategory || 'LifeWear'}
+          </div>
         </div>
 
-        {/* Right: Product Details */}
-        <div className="p-6 md:p-8 flex flex-col justify-between">
+        {/* Right: Details & Variant Selection */}
+        <div className="md:w-1/2 p-6 sm:p-8 flex flex-col justify-between overflow-y-auto">
           <div>
-            {/* Category */}
-            <div className="flex items-center space-x-2 mb-2">
-              <span className="text-[10px] font-bold tracking-[0.2em] uppercase text-neutral-400">
-                {product.category}
-              </span>
+            {/* Header with Close Button */}
+            <div className="flex items-start justify-between gap-4 mb-2">
+              <h3 className="font-sans text-lg sm:text-xl font-bold text-ink leading-snug">
+                {product.name}
+              </h3>
+              <button
+                type="button"
+                id="close-quick-view-btn"
+                onClick={handleClose}
+                className="w-8 h-8 rounded-full bg-stone-100 hover:bg-stone-200 text-stone-500 hover:text-ink flex items-center justify-center text-sm font-bold cursor-pointer transition shrink-0"
+              >
+                ✕
+              </button>
             </div>
 
-            {/* Title */}
-            <h2 className="text-xl md:text-2xl font-black uppercase tracking-wider text-black mb-3">
-              {product.name}
-            </h2>
-
-            {/* Pricing */}
-            <div className="flex items-baseline space-x-3 mb-6">
-              <span className="text-lg font-extrabold text-black">
+            {/* Price & Stock */}
+            <div className="flex items-baseline gap-3 mb-4">
+              <span className="text-xl sm:text-2xl font-bold text-ink">
                 {formatVND(product.price)}
               </span>
               {product.originalPrice && (
-                <span className="text-xs text-neutral-400 line-through">
+                <span className="text-xs text-stone line-through font-mono">
                   {formatVND(product.originalPrice)}
                 </span>
               )}
+              <span className="text-[10px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">
+                Còn hàng
+              </span>
             </div>
 
             {/* Description */}
-            <p className="text-xs text-neutral-600 leading-relaxed mb-6">
-              {product.description}
+            <p className="text-xs text-stone-600 font-light leading-relaxed mb-6">
+              {product.description
+                ? product.description.length > 140
+                  ? product.description.substring(0, 140) + '...'
+                  : product.description
+                : 'Chất liệu sợi tự nhiên thân thiện với làn da, mang lại cảm giác thoáng mát tối đa.'}
             </p>
 
-            {/* Color Selector */}
-            <div className="mb-6">
-              <span className="block text-xs font-bold uppercase tracking-[0.2em] mb-2 text-black">
-                {language === 'vi' ? 'MÀU SẮC:' : 'COLOR:'} <span className="font-normal text-neutral-500">{activeColor}</span>
-              </span>
-              <div className="flex space-x-3">
-                {product.colors.map((color, idx) => (
+            {/* Color Options */}
+            <div className="mb-4">
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-xs font-semibold text-ink">Màu sắc:</span>
+                <span id="qv-selected-color-name" className="text-xs text-stone font-mono">
+                  {selectedColor.name}
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                {colorsList.map((col, idx) => (
                   <button
                     key={idx}
-                    onClick={() => setSelectedColor(color.name)}
-                    className={`w-8 h-8 flex items-center justify-center border transition ${
-                      activeColor === color.name
-                        ? 'border-black ring-2 ring-black ring-offset-2'
-                        : 'border-neutral-200 hover:border-black'
+                    type="button"
+                    onClick={() => setSelectedColor(col)}
+                    className={`qv-color-btn w-6 h-6 rounded-full border-2 transition cursor-pointer ${
+                      selectedColor.name === col.name
+                        ? 'border-ink scale-110'
+                        : 'border-transparent hover:scale-105'
                     }`}
-                    style={{ backgroundColor: color.hex }}
-                    title={color.name}
-                  >
-                    {activeColor === color.name && (
-                      <Check size={14} className={color.hex === '#FFFFFF' ? 'text-black' : 'text-white'} />
-                    )}
-                  </button>
+                    style={{ backgroundColor: col.hex }}
+                    data-name={col.name}
+                    title={col.name}
+                  />
                 ))}
               </div>
             </div>
 
-            {/* Size Selector */}
+            {/* Size Options */}
             <div className="mb-6">
-              <span className="block text-xs font-bold uppercase tracking-[0.2em] mb-2 text-black">
-                {language === 'vi' ? 'KÍCH THƯỚC:' : 'SIZE:'} <span className="font-normal text-neutral-500">{activeSize}</span>
-              </span>
-              <div className="grid grid-cols-5 gap-2">
-                {product.sizes.map((size) => (
-                  <button
-                    key={size}
-                    onClick={() => setSelectedSize(size)}
-                    className={`py-2 text-xs font-bold uppercase border transition ${
-                      activeSize === size
-                        ? 'bg-black text-white border-black'
-                        : 'bg-white text-black border-neutral-200 hover:border-black'
-                    }`}
-                  >
-                    {size}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Quantity */}
-            <div className="mb-6">
-              <span className="block text-xs font-bold uppercase tracking-[0.2em] mb-2 text-black">
-                {language === 'vi' ? 'SỐ LƯỢNG' : 'QUANTITY'}
-              </span>
-              <div className="flex border border-neutral-200 w-32">
-                <button
-                  onClick={() => setQuantity(Math.max(1, quantity - 1))}
-                  className="px-3 py-1 text-black hover:bg-neutral-100 font-bold"
-                >
-                  -
-                </button>
-                <span className="flex-1 text-center py-1 text-xs font-bold flex items-center justify-center">
-                  {quantity}
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-xs font-semibold text-ink">Kích thước:</span>
+                <span id="qv-selected-size-name" className="text-xs text-stone font-mono">
+                  Size {selectedSize}
                 </span>
-                <button
-                  onClick={() => setQuantity(quantity + 1)}
-                  className="px-3 py-1 text-black hover:bg-neutral-100 font-bold"
-                >
-                  +
-                </button>
+              </div>
+              <div className="flex items-center gap-2">
+                {sizesList.map((sz, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => setSelectedSize(sz)}
+                    className={`qv-size-btn px-3 py-1.5 rounded-xl border text-xs font-medium transition cursor-pointer ${
+                      selectedSize === sz
+                        ? 'border-ink bg-ink text-white'
+                        : 'border-stone-200 bg-white text-stone-700 hover:border-stone-400'
+                    }`}
+                    data-size={sz}
+                  >
+                    {sz}
+                  </button>
+                ))}
               </div>
             </div>
           </div>
 
-          {/* Action Buttons */}
-          <div className="pt-4 border-t border-neutral-200 space-y-3">
-            <div className="flex gap-3">
-              <button
-                onClick={handleAddToCart}
-                className="flex-1 bg-black text-white py-3.5 px-6 text-xs font-extrabold tracking-[0.2em] uppercase hover:bg-neutral-800 transition-all duration-300 flex items-center justify-center gap-2"
-              >
-                <ShoppingBag size={16} /> {language === 'vi' ? 'THÊM VÀO GIỎ HÀNG' : 'ADD TO BAG'}
-              </button>
-
-              <button
-                onClick={() => toggleWishlist(product.id)}
-                className={`p-3.5 border border-neutral-200 bg-white transition flex items-center justify-center ${
-                  isFavorite ? 'border-red-500 text-red-600' : 'text-black hover:border-black'
-                }`}
-                title="Yêu thích"
-              >
-                <Heart size={20} className={isFavorite ? 'text-red-600 fill-red-600' : 'text-black fill-none'} />
-              </button>
-            </div>
-
+          {/* Add to Cart & Full Details Button */}
+          <div className="space-y-2 pt-4 border-t border-stone-100">
             <button
-              onClick={() => {
-                setQuickViewProduct(null);
-                viewProductDetail(product);
-              }}
-              className="w-full text-center text-xs font-bold tracking-[0.2em] uppercase text-black hover:underline transition flex items-center justify-center gap-1 py-1"
+              type="button"
+              id="qv-add-cart-btn"
+              onClick={handleAddToCart}
+              className="w-full py-3.5 rounded-full bg-ink hover:bg-neutral-800 text-white text-xs font-semibold uppercase tracking-wider transition cursor-pointer shadow-sm active:scale-98 flex items-center justify-center gap-2"
             >
-              {language === 'vi' ? 'XEM CHI TIẾT SẢN PHẨM' : 'VIEW FULL DETAILS'} <ArrowRight size={14} />
+              <svg
+                className="w-4 h-4"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M15.75 10.5V6a3.75 3.75 0 10-7.5 0v4.5m11.356-1.993l1.263 12c.07.665-.45 1.243-1.119 1.243H4.25c-.67 0-1.19-.578-1.12-1.243l1.264-12A1.125 1.125 0 015.513 7.5h12.974c.576 0 1.059.435 1.119 1.007z"
+                />
+              </svg>
+              <span>Thêm Vào Giỏ Hàng</span>
             </button>
+            <Link
+              to={`/product-detail?id=${product.id}`}
+              onClick={handleClose}
+              className="block text-center text-xs text-stone-500 hover:text-ink font-medium py-1 transition"
+            >
+              Xem toàn bộ thông số chi tiết &amp; đánh giá &rarr;
+            </Link>
           </div>
         </div>
       </div>

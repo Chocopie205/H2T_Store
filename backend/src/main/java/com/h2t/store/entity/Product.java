@@ -66,6 +66,9 @@ public class Product {
     @Column(columnDefinition = "TEXT")
     private String sizes; // ví dụ: "S,M,L,XL"
 
+    @Column(name = "size_stock", columnDefinition = "TEXT")
+    private String sizeStock; // JSON lưu số lượng theo từng size, ví dụ: {"S":13,"M":13,"L":12,"XL":12}
+
     @Column(columnDefinition = "TEXT")
     private String colors; // ví dụ: "#FFFFFF,#8FA89B"
 
@@ -370,6 +373,14 @@ public class Product {
                 setSizesList(list);
             }
         }
+    }
+
+    public String getSizeStock() {
+        return sizeStock;
+    }
+
+    public void setSizeStock(String sizeStock) {
+        this.sizeStock = sizeStock;
     }
 
     public void addColor(String colorHex) {

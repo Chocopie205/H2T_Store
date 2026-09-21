@@ -28,6 +28,7 @@ public class CreateProductAdminRequest {
     private Boolean isNew = false;
     private Integer stockQuantity = 100;
     private List<String> sizes;
+    private String sizeStock;
     private List<String> colors;
     private List<String> images;
 
@@ -87,6 +88,8 @@ public class CreateProductAdminRequest {
     public void setStockQuantity(Integer stockQuantity) { this.stockQuantity = stockQuantity; }
     public List<String> getSizes() { return sizes; }
     public void setSizes(List<String> sizes) { this.sizes = sizes; }
+    public String getSizeStock() { return sizeStock; }
+    public void setSizeStock(String sizeStock) { this.sizeStock = sizeStock; }
     public List<String> getColors() { return colors; }
     public void setColors(List<String> colors) { this.colors = colors; }
     public List<String> getImages() { return images; }

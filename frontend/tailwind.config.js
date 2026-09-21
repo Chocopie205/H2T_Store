@@ -1,13 +1,6 @@
 /** @type {import('tailwindcss').Config} */
-module.exports = {
-  content: [
-<<<<<<< HEAD
-    "./*.html",
-    "./pages/**/*.html",
-    "./js/**/*.js",
-    "./js/**/**/*.js",
-    "!./node_modules/**",
-  ],
+export default {
+  content: ['./index.html', './src/**/*.{js,jsx}'],
   darkMode: 'class',
   theme: {
     extend: {
@@ -34,36 +27,20 @@ module.exports = {
         },
         subtle: '#EAEAEA', // Subtle Border
         crimson: '#E60012', // Iconic Brand Red
-      },
-      fontFamily: {
-        sans: ['"Inter"', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
-        editorial: ['"Cormorant Garamond"', 'Georgia', 'serif'],
-      },
-    },
-  },
-  plugins: [],
-};
-=======
-    "./src/**/*.{js,jsx,ts,tsx}",
-    "./public/index.html"
-  ],
-  theme: {
-    extend: {
-      colors: {
         h2t: {
           dark: '#111111',
           softblack: '#1A1A1A',
-          gold: '#111111', // Updated to pure black as per user design preference
+          gold: '#111111',
           surface: '#FFFFFF',
           offwhite: '#F8F8F8',
           lightgray: '#F3F3F3',
           gray: '#737373',
           border: '#E5E5E5',
-        }
+        },
       },
       fontFamily: {
-        sans: ['Inter', 'sans-serif'],
-        editorial: ['Inter', 'sans-serif']
+        sans: ['"Inter"', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+        editorial: ['"Cormorant Garamond"', 'Georgia', 'serif'],
       },
       borderRadius: {
         DEFAULT: '0px',
@@ -71,29 +48,28 @@ module.exports = {
         sm: '0px',
         md: '0px',
         lg: '0px',
-        full: '9999px'
+        full: '9999px',
       },
       letterSpacing: {
         editorial: '0.2em',
         widest: '0.25em',
-        tightest: '-0.04em'
+        tightest: '-0.04em',
       },
       animation: {
         marquee: 'marquee 25s linear infinite',
-        fadeIn: 'fadeIn 0.3s ease-in-out'
+        fadeIn: 'fadeIn 0.3s ease-in-out',
       },
       keyframes: {
         marquee: {
           '0%': { transform: 'translateX(0%)' },
-          '100%': { transform: 'translateX(-50%)' }
+          '100%': { transform: 'translateX(-50%)' },
         },
         fadeIn: {
           '0%': { opacity: '0', transform: 'translateY(-6px)' },
-          '100%': { opacity: '1', transform: 'translateY(0)' }
-        }
-      }
+          '100%': { opacity: '1', transform: 'translateY(0)' },
+        },
+      },
     },
   },
   plugins: [],
-}
->>>>>>> c6d6ec107404b3e37dfee78f48da1472539c70a3
+};

@@ -171,6 +171,9 @@ public class AdminService {
         if (req.getSizes() != null) {
             product.setSizesList(req.getSizes());
         }
+        if (req.getSizeStock() != null) {
+            product.setSizeStock(req.getSizeStock());
+        }
         if (req.getColors() != null) {
             product.setColorsList(req.getColors());
         }
@@ -211,6 +214,11 @@ public class AdminService {
         // Cập nhật sizes nếu gửi lên
         if (req.getSizes() != null) {
             product.setSizesList(req.getSizes());
+        }
+
+        // Cập nhật sizeStock nếu gửi lên
+        if (req.getSizeStock() != null) {
+            product.setSizeStock(req.getSizeStock());
         }
 
         // Cập nhật colors nếu gửi lên

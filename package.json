@@ -1,29 +1,19 @@
 {
-<<<<<<< HEAD
   "name": "h2tstore",
   "version": "1.0.0",
   "description": "H2T LifeWear 2026 E-Commerce System",
   "private": true,
   "scripts": {
-    "dev": "npx concurrently -n \"BACKEND,FRONTEND\" -c \"cyan.bold,green.bold\" \"mvn -f backend/pom.xml spring-boot:run\" \"npx live-server --port=5500 ./frontend\"",
+    "dev": "npx concurrently -n \"BACKEND,FRONTEND\" -c \"cyan.bold,green.bold\" \"mvn -f backend/pom.xml spring-boot:run\" \"npm --prefix frontend run dev\"",
     "start": "npm run dev",
     "dev:backend": "mvn -f backend/pom.xml spring-boot:run",
-    "dev:frontend": "npx live-server --port=5500 ./frontend",
+    "dev:frontend": "npm --prefix frontend run dev",
     "reset-db": "backend\\reset-db.bat",
-    "build:css": "cd frontend && npm run build",
-    "watch:css": "cd frontend && npm run watch",
+    "build:frontend": "npm --prefix frontend run build",
+    "format": "npm --prefix frontend run format",
     "test:backend": "mvn -f backend/pom.xml test"
   },
   "devDependencies": {
     "concurrently": "^9.1.2"
-=======
-  "name": "h2t-store",
-  "version": "1.0.0",
-  "private": true,
-  "scripts": {
-    "start": "npm --prefix frontend start",
-    "build": "npm --prefix frontend run build",
-    "test": "npm --prefix frontend run test"
->>>>>>> c6d6ec107404b3e37dfee78f48da1472539c70a3
   }
 }
