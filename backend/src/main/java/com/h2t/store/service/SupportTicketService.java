@@ -1,27 +1,21 @@
 package com.h2t.store.service;
 
 import com.h2t.store.entity.SupportTicket;
-import com.h2t.store.entity.SupportTicketMessage;
-import com.h2t.store.repository.SupportTicketMessageRepository;
 import com.h2t.store.repository.SupportTicketRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-import java.util.List;
-import java.util.Random;
+import java.util.*;
 
 @Service
 public class SupportTicketService {
 
     private final SupportTicketRepository supportTicketRepository;
-    private final SupportTicketMessageRepository supportTicketMessageRepository;
 
-    public SupportTicketService(SupportTicketRepository supportTicketRepository,
-                                SupportTicketMessageRepository supportTicketMessageRepository) {
+    public SupportTicketService(SupportTicketRepository supportTicketRepository) {
         this.supportTicketRepository = supportTicketRepository;
-        this.supportTicketMessageRepository = supportTicketMessageRepository;
     }
 
     @Transactional
@@ -60,7 +54,7 @@ public class SupportTicketService {
     }
 
     @Transactional
-    public SupportTicketMessage addReply(Long ticketId, String sender, String senderName, String text) {
+    public Map<String, Object> addReply(Long ticketId, String sender, String senderName, String text) {
         SupportTicket ticket = supportTicketRepository.findById(ticketId)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy ticket hỗ trợ với ID: " + ticketId));
 
@@ -68,15 +62,21 @@ public class SupportTicketService {
             throw new IllegalArgumentException("Nội dung phản hồi không được để trống");
         }
 
-        SupportTicketMessage msg = new SupportTicketMessage(
-                ticket,
-                sender != null ? sender.trim() : "user",
-                senderName != null ? senderName.trim() : "Bạn",
-                text.trim()
-        );
-
+        LocalDateTime now = LocalDateTime.now();
+        ticket.setAdminReply(text.trim());
+        ticket.setRepliedBy(senderName != null && !senderName.isBlank() ? senderName.trim() : "H2T Support");
+        ticket.setRepliedAt(now);
         ticket.setStatus("replied");
         supportTicketRepository.save(ticket);
-        return supportTicketMessageRepository.save(msg);
+
+        Map<String, Object> reply = new HashMap<>();
+        reply.put("id", ticket.getId());
+        reply.put("ticketId", ticket.getId());
+        reply.put("sender", sender != null ? sender.trim() : "agent");
+        reply.put("senderName", ticket.getRepliedBy());
+        reply.put("text", text.trim());
+        reply.put("createdAt", now);
+
+        return reply;
     }
 }

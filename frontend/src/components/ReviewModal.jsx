@@ -123,7 +123,7 @@ export default function ReviewModal() {
       console.warn('Lỗi khi lưu đánh giá lên CSDL:', err);
       showToast({
         title: 'Không thể gửi đánh giá',
-        message: err?.message || 'Có lỗi xảy ra khi lưu đánh giá vào CSDL.',
+        message: err?.message || 'Có lỗi xảy ra khi gửi đánh giá.',
         type: 'error',
         duration: 3500,
       });

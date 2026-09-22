@@ -54,7 +54,7 @@ export default function Header({ isSolidWhite = false }) {
   const isCatalog = curPath.startsWith('/catalog');
   const isWishlist = curPath.startsWith('/wishlist');
   const isProfile = curPath.startsWith('/profile') || curPath.startsWith('/orders');
-  const isProductDetail = curPath.startsWith('/product-detail');
+  const isProductDetail = curPath.startsWith('/product-detail') || curPath.startsWith('/product');
   const isAboutPage = curPath.startsWith('/about');
 
   // Scroll listener
@@ -118,9 +118,6 @@ export default function Header({ isSolidWhite = false }) {
     isClosedRef.current = true;
     setOpenDropdown(null);
     setIsHoveredMega(false);
-    if (document.activeElement && typeof document.activeElement.blur === 'function') {
-      document.activeElement.blur();
-    }
     if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
     closeTimerRef.current = setTimeout(() => {
       isClosedRef.current = false;

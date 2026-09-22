@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { useSearchParams, useNavigate, Link } from 'react-router-dom';
+import { useSearchParams, useParams, useNavigate, Link } from 'react-router-dom';
 import { productService } from '../../services/productService.js';
 import { inventoryService } from '../../services/inventoryService.js';
 import { authService, resolveAvatarUrl } from '../../services/authService.js';
@@ -11,9 +11,10 @@ import { usePageMeta } from '../../hooks/usePageMeta.js';
 import ProductCard from '../../components/ProductCard.jsx';
 
 export default function ProductDetailPage() {
+  const { id: routeId } = useParams();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const productId = searchParams.get('id') || 'prod-01';
+  const productId = routeId || searchParams.get('id') || 'prod-01';
 
   const [loading, setLoading] = useState(true);
   const [product, setProduct] = useState(null);

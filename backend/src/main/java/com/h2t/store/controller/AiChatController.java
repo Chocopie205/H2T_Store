@@ -163,7 +163,7 @@ public class AiChatController {
             conv.put("lastMessage", lastMsg.getContent());
             conv.put("lastUpdated", lastMsg.getCreatedAt());
             conv.put("status", "ACTIVE");
-            conv.put("topic", "Tư vấn thời trang AI");
+            conv.put("topic", "Tư vấn thời trang");
             conv.put("messageCount", msgs.size());
             convList.add(conv);
         }
@@ -184,7 +184,7 @@ public class AiChatController {
             conv.put("lastMessage", lastMsg.getContent());
             conv.put("lastUpdated", lastMsg.getCreatedAt());
             conv.put("status", "ACTIVE");
-            conv.put("topic", "Tư vấn thời trang AI");
+            conv.put("topic", "Tư vấn thời trang");
             conv.put("messageCount", msgs.size());
             convList.add(conv);
         }
@@ -197,7 +197,7 @@ public class AiChatController {
             return tB.compareTo(tA);
         });
 
-        return ResponseEntity.ok(ApiResponse.success("Lấy danh sách chat AI thành công", convList));
+        return ResponseEntity.ok(ApiResponse.success("Lấy danh sách trò chuyện thành công", convList));
     }
 
     /**
@@ -217,7 +217,7 @@ public class AiChatController {
             map.put("content", m.getContent());
             map.put("messageText", m.getContent());
             map.put("sender", "user".equalsIgnoreCase(m.getRole()) ? "customer" : "agent");
-            map.put("senderName", "user".equalsIgnoreCase(m.getRole()) ? "Khách Hàng" : "H2T AI Stylist");
+            map.put("senderName", "user".equalsIgnoreCase(m.getRole()) ? "Khách Hàng" : "Chuyên viên H2T");
             map.put("createdAt", m.getCreatedAt());
             result.add(map);
         }

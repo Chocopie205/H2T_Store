@@ -189,7 +189,7 @@ export default function TrackOrderPage() {
     const cleanOrderId = (order.id || '').replace(/^#/, '');
     if (
       !window.confirm(
-        `Bạn xác nhận đã nhận đầy đủ kiện hàng #${cleanOrderId}?\nHệ thống sẽ cập nhật trạng thái Hoàn Tất vào Cơ Sở Dữ Liệu và cộng điểm tích lũy thành viên cho bạn.`
+        `Bạn xác nhận đã nhận đầy đủ kiện hàng #${cleanOrderId}?\nHệ thống sẽ cập nhật trạng thái Hoàn Tất và cộng điểm tích lũy thành viên cho bạn.`
       )
     ) {
       return;
@@ -305,7 +305,7 @@ export default function TrackOrderPage() {
           </h1>
           <p className="text-stone text-xs sm:text-sm max-w-xl mx-auto leading-relaxed">
             Kiểm tra hành trình kiện hàng, bưu tá giao hàng và thời gian nhận hàng dự kiến theo thời
-            gian thực kết nối trực tiếp CSDL.
+            gian thực.
           </p>
         </div>
       </section>
@@ -366,7 +366,7 @@ export default function TrackOrderPage() {
             </form>
 
             <div className="mt-4 flex items-center justify-between text-[11px] text-stone">
-              <span>💡 Dữ liệu tra cứu được liên kết trực tiếp từ CSDL thời gian thực.</span>
+              <span>💡 Dữ liệu tra cứu được liên kết trực tiếp theo thời gian thực.</span>
               <Link to="/orders" className="hover:text-ink underline">
                 Xem danh sách đơn của bạn →
               </Link>
@@ -379,7 +379,7 @@ export default function TrackOrderPage() {
               <div className="text-center py-16 bg-washi/30 rounded-3xl border border-subtle">
                 <div className="w-12 h-12 border-3 border-ink border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
                 <p className="text-xs text-stone font-medium">
-                  Đang truy vấn dữ liệu đơn hàng từ CSDL...
+                  Đang truy vấn dữ liệu đơn hàng...
                 </p>
               </div>
             )}
@@ -423,7 +423,7 @@ export default function TrackOrderPage() {
                           type="button"
                           id="btn-refresh-status"
                           onClick={() => handleSearch(cleanOrderId, order.phone, true)}
-                          title="Cập nhật trạng thái mới nhất từ CSDL"
+                          title="Cập nhật trạng thái mới nhất"
                           className="text-xs text-stone hover:text-ink px-2.5 py-1 rounded-lg border border-subtle hover:bg-neutral-50 transition inline-flex items-center gap-1 cursor-pointer"
                         >
                           🔄 <span className="hidden sm:inline">Cập nhật liên tục</span>
@@ -583,7 +583,7 @@ export default function TrackOrderPage() {
                         className="w-full sm:w-auto px-5 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold transition cursor-pointer flex items-center justify-center gap-1.5 shadow-xs shrink-0 disabled:opacity-75"
                       >
                         {confirming ? (
-                          <span>Đang lưu vào CSDL...</span>
+                          <span>Đang cập nhật...</span>
                         ) : (
                           <span>✓ Tôi Đã Nhận Được Hàng</span>
                         )}

@@ -433,10 +433,10 @@ export default function AdminLayout({ activeTab = 'dashboard', onTabChange, chil
               id="admin-btn-clear-cache"
               onClick={() => window.clearH2TCache && window.clearH2TCache()}
               className="px-2.5 py-1.5 rounded-full bg-stone-100 hover:bg-rose-50 hover:text-rose-700 text-stone-600 transition text-[11px] font-semibold flex items-center gap-1 cursor-pointer border border-stone-200 shadow-2xs"
-              title="Xóa toàn bộ bộ nhớ đệm và tải lại dữ liệu mới nhất từ CSDL"
+              title="Xóa toàn bộ bộ nhớ đệm và tải lại dữ liệu mới nhất"
             >
               <span>🔄</span>
-              <span className="hidden md:inline">Làm Mới CSDL</span>
+              <span className="hidden md:inline">Làm Mới Dữ Liệu</span>
             </button>
           </div>
         </header>

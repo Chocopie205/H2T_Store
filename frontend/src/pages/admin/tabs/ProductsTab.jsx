@@ -77,7 +77,7 @@ export default function ProductsTab() {
     await fetchProducts();
     showToast({
       title: 'Đã làm mới kho hàng!',
-      message: 'Danh mục sản phẩm đã được đồng bộ chuẩn xác từ SQLite.',
+      message: 'Danh mục sản phẩm đã được đồng bộ chuẩn xác.',
       type: 'success',
     });
   };
@@ -161,7 +161,7 @@ export default function ProductsTab() {
               onClick={handleRefresh}
               disabled={refreshing}
               className="px-4 py-2.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer active:scale-95 whitespace-nowrap shadow-2xs"
-              title="Làm mới kho sản phẩm từ SQLite"
+              title="Làm mới kho sản phẩm"
             >
               {refreshing ? (
                 <svg

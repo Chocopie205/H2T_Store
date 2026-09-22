@@ -437,7 +437,7 @@ export default function SupportTab() {
               >
                 <div className="text-center my-2">
                   <span className="text-[10px] text-stone-400 bg-white px-3 py-1 rounded-full border border-stone-200/80 shadow-2xs">
-                    Dữ liệu CSDL SQLite · Mã hóa và bảo mật thời gian thực
+                    Mã hóa và bảo mật thông tin thời gian thực
                   </span>
                 </div>
 

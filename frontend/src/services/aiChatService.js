@@ -1,11 +1,9 @@
 /**
  * H2T AI Chatbot Service - Tích hợp Google Gemini AI Stylist
- * Giao tiếp với backend API /api/ai-chat
+ * Giao tiếp với backend API /api/ai-chat qua apiClient (kết nối trực tiếp tới cổng 8080)
  * Quản lý lịch sử hội thoại cô lập nghiêm ngặt theo từng tài khoản
  */
-import { authService } from './authService.js';
-
-const API_BASE = '/api/ai-chat';
+import { apiClient } from './apiClient.js';
 
 function getGuestSessionId() {
   let sId = localStorage.getItem('h2t_ai_guest_session_id');
@@ -16,15 +14,6 @@ function getGuestSessionId() {
   return sId;
 }
 
-function getAuthHeaders() {
-  const headers = { 'Content-Type': 'application/json' };
-  const token = authService.getToken();
-  if (token) {
-    headers['Authorization'] = `Bearer ${token}`;
-  }
-  return headers;
-}
-
 export const aiChatService = {
   /**
    * Lấy lịch sử đoạn chat của tài khoản hiện tại (hoặc theo session nếu là khách vãng lai)
@@ -32,12 +21,9 @@ export const aiChatService = {
   async getHistory() {
     try {
       const sessionId = getGuestSessionId();
-      const res = await fetch(`${API_BASE}/history?sessionId=${encodeURIComponent(sessionId)}`, {
-        headers: getAuthHeaders(),
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = await res.json();
-      return data.data || [];
+      const res = await apiClient.get(`/ai-chat/history?sessionId=${encodeURIComponent(sessionId)}`);
+      const list = res?.data?.data || res?.data || [];
+      return Array.isArray(list) ? list : [];
     } catch (err) {
       console.warn('[aiChatService] Lỗi khi tải lịch sử:', err);
       return [];
@@ -45,26 +31,25 @@ export const aiChatService = {
   },
 
   /**
-   * Gửi tin nhắn tới Gemini AI Stylist
+   * Gửi tin nhắn tới Gemini AI Stylist (thời gian timeout 45s để AI kịp tạo phản hồi)
    */
   async sendMessage(messageText) {
     const sessionId = getGuestSessionId();
-    const res = await fetch(`${API_BASE}/message`, {
-      method: 'POST',
-      headers: getAuthHeaders(),
-      body: JSON.stringify({
+    const res = await apiClient.post(
+      '/ai-chat/message',
+      {
         message: messageText,
         sessionId: sessionId,
-      }),
-    });
+      },
+      { timeout: 45000 }
+    );
 
-    if (!res.ok) {
-      const errJson = await res.json().catch(() => ({}));
-      throw new Error(errJson.message || `HTTP error ${res.status}`);
+    // res.data is ApiResponse { success: true, message: "...", data: { userMessage, aiMessage } }
+    const payload = res?.data?.data || res?.data;
+    if (!payload || !payload.aiMessage) {
+      throw new Error(res?.data?.message || 'Không nhận được phản hồi hợp lệ từ máy chủ');
     }
-
-    const data = await res.json();
-    return data.data; // { userMessage, aiMessage }
+    return payload; // { userMessage, aiMessage }
   },
 
   /**
@@ -73,11 +58,8 @@ export const aiChatService = {
   async clearHistory() {
     try {
       const sessionId = getGuestSessionId();
-      const res = await fetch(`${API_BASE}/history?sessionId=${encodeURIComponent(sessionId)}`, {
-        method: 'DELETE',
-        headers: getAuthHeaders(),
-      });
-      return res.ok;
+      await apiClient.delete(`/ai-chat/history?sessionId=${encodeURIComponent(sessionId)}`);
+      return true;
     } catch (err) {
       console.warn('[aiChatService] Lỗi khi xóa lịch sử:', err);
       return false;
@@ -89,12 +71,9 @@ export const aiChatService = {
    */
   async getAdminConversations() {
     try {
-      const res = await fetch(`${API_BASE}/admin/conversations`, {
-        headers: getAuthHeaders(),
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = await res.json();
-      return data.data || [];
+      const res = await apiClient.get('/ai-chat/admin/conversations');
+      const list = res?.data?.data || res?.data || [];
+      return Array.isArray(list) ? list : [];
     } catch (err) {
       console.warn('[aiChatService] Lỗi admin tải cuộc hội thoại:', err);
       return [];

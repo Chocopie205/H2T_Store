@@ -61,7 +61,7 @@ public class SupportTicketController {
      * Lưu phản hồi / tin nhắn mới vào CSDL SQLite
      */
     @PostMapping("/{id}/replies")
-    public ResponseEntity<ApiResponse<com.h2t.store.entity.SupportTicketMessage>> addReply(
+    public ResponseEntity<ApiResponse<Map<String, Object>>> addReply(
             @PathVariable Long id,
             @RequestBody Map<String, String> body) {
         String sender = body.get("sender");
@@ -69,7 +69,7 @@ public class SupportTicketController {
         String text = body.get("text");
 
         try {
-            com.h2t.store.entity.SupportTicketMessage created = supportTicketService.addReply(id, sender, senderName, text);
+            Map<String, Object> created = supportTicketService.addReply(id, sender, senderName, text);
             return ResponseEntity.status(HttpStatus.CREATED)
                     .body(ApiResponse.success("Gửi phản hồi thành công", created));
         } catch (IllegalArgumentException e) {

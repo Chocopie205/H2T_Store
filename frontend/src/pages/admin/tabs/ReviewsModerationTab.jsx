@@ -123,7 +123,7 @@ export default function ReviewsModerationTab() {
       console.error('Lỗi khi cập nhật trạng thái duyệt:', err);
       showToast({
         title: 'Lỗi cập nhật',
-        message: 'Không thể cập nhật trạng thái duyệt trên SQLite.',
+        message: 'Không thể cập nhật trạng thái duyệt.',
         type: 'error',
       });
     }

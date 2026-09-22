@@ -62,7 +62,7 @@ export default function FloatingContact() {
         </div>
 
         <div className="space-y-1 text-xs">
-          {/* H2T AI Stylist (Gemini) */}
+          {/* Tư Vấn Phong Cách Trực Tuyến */}
           <button
             type="button"
             id="h2t-menu-livechat-btn"
@@ -70,12 +70,12 @@ export default function FloatingContact() {
             className="w-full text-left flex items-center gap-3 px-3 py-2.5 rounded-xl bg-gradient-to-r from-ink via-stone-900 to-stone-800 text-white hover:from-neutral-900 hover:to-neutral-800 transition group cursor-pointer shadow-xs mb-1 border border-stone-700/60"
           >
             <div className="w-8 h-8 rounded-lg bg-sand/20 text-sand flex items-center justify-center font-bold shrink-0 text-base shadow-2xs">
-              ✨
+              💬
             </div>
             <div>
               <span className="block font-semibold flex items-center gap-1.5">
-                <span>H2T AI Stylist</span>
-                <span className="text-[9px] px-1 py-0.2 rounded bg-sand/30 text-sand font-mono">AI</span>
+                <span>Tư Vấn Phong Cách</span>
+                <span className="text-[9px] px-1.5 py-0.2 rounded-full bg-emerald-500/30 text-emerald-300 font-medium">Online</span>
               </span>
               <span className="block text-[10px] text-stone-300">Tư vấn phối đồ & Tra cứu SP</span>
             </div>

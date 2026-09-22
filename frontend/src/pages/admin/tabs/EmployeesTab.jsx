@@ -268,7 +268,7 @@ export default function EmployeesTab() {
             <span className="text-stone-600 font-medium">Hệ thống nhân sự H2T</span>
             <span className="text-stone-300">•</span>
             <span
-              id="admin-employees-sqlite-count"
+              id="admin-employees-count"
               className="text-stone-400 text-[11px] font-mono"
             >
               {employees.length} nhân sự

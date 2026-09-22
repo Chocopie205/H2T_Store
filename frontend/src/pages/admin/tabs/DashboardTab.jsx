@@ -52,7 +52,7 @@ export default function DashboardTab({ onSwitchTab }) {
     await fetchStats();
     showToast({
       title: 'Đã cập nhật',
-      message: 'Số liệu thống kê thời gian thực đã được làm mới từ SQLite!',
+      message: 'Số liệu thống kê thời gian thực đã được làm mới!',
       type: 'success',
     });
   };
@@ -80,7 +80,7 @@ export default function DashboardTab({ onSwitchTab }) {
           <h2 className="text-base font-bold text-ink flex items-center gap-2">
             <span>Bảng Điều Khiển Tổng Quan</span>
             <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">
-              Live SQLite
+              Trực Tuyến
             </span>
           </h2>
           <p className="text-xs text-stone-500 font-light mt-0.5">
@@ -93,7 +93,7 @@ export default function DashboardTab({ onSwitchTab }) {
           onClick={handleRefresh}
           disabled={refreshing}
           className="px-3.5 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer active:scale-95 shadow-2xs"
-          title="Tải lại toàn bộ số liệu thống kê mới nhất từ SQLite"
+          title="Tải lại toàn bộ số liệu thống kê mới nhất"
         >
           {refreshing ? (
             <>

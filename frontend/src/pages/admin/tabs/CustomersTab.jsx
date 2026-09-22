@@ -114,7 +114,7 @@ export default function CustomersTab() {
     await fetchCustomers();
     showToast({
       title: 'Đồng bộ thành công! 🔄',
-      message: `Đã cập nhật danh sách khách hàng trực tiếp từ CSDL SQLite.`,
+      message: `Đã cập nhật danh sách khách hàng mới nhất.`,
       type: 'success',
     });
   };
@@ -151,15 +151,15 @@ export default function CustomersTab() {
           title: newSt === 'LOCKED' ? 'Đã khóa tài khoản' : 'Đã mở khóa tài khoản',
           message:
             newSt === 'LOCKED'
-              ? `Tài khoản ${cust.name} đã được lưu trạng thái KHÓA vào SQLite.`
-              : `Tài khoản ${cust.name} đã được MỞ KHÓA thành công trong SQLite.`,
+              ? `Tài khoản ${cust.name} đã được lưu trạng thái KHÓA.`
+              : `Tài khoản ${cust.name} đã được MỞ KHÓA thành công.`,
           type: newSt === 'LOCKED' ? 'warning' : 'success',
         });
       } catch (err) {
         console.error('Lỗi khi khóa/mở khóa tài khoản:', err);
         showToast({
           title: 'Lỗi cập nhật',
-          message: 'Không thể cập nhật trạng thái khóa vào cơ sở dữ liệu: ' + err.message,
+          message: 'Không thể cập nhật trạng thái khóa: ' + err.message,
           type: 'error',
         });
       }
@@ -605,7 +605,7 @@ export default function CustomersTab() {
                             type="button"
                             onClick={() => handleDelete(c)}
                             className="btn-delete-cust p-1.5 rounded-lg text-stone-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
-                            title="Xóa người dùng này khỏi CSDL SQLite"
+                            title="Xóa người dùng này khỏi hệ thống"
                           >
                             <svg
                               className="w-4 h-4"

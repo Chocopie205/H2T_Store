@@ -28,7 +28,7 @@ public class GeminiAiService implements IGeminiAiService {
     @Value("${gemini.api.key:}")
     private String apiKey;
 
-    @Value("${gemini.api.model:gemini-1.5-flash}")
+    @Value("${gemini.api.model:gemini-3.5-flash-lite}")
     private String model;
 
     @Autowired
@@ -45,7 +45,7 @@ public class GeminiAiService implements IGeminiAiService {
         // Kiểm tra xem đã có API Key chưa
         String effectiveKey = getEffectiveApiKey();
         if (effectiveKey == null || effectiveKey.trim().isEmpty()) {
-            return "Dạ chào bạn! Hiện tại Trợ lý AI H2T chưa được cấu hình Gemini API Key. Vui lòng thiết lập khóa `gemini.api.key` trong file `application.properties` hoặc biến môi trường `GEMINI_API_KEY` để bắt đầu trò chuyện trực tiếp cùng AI nhé!";
+            return "Dạ chào bạn! Kênh tư vấn trực tuyến của H2T Store hiện đang được cập nhật trong giây lát. Bạn vui lòng quay lại sau ít phút hoặc để lại lời nhắn nhé!";
         }
 
         try {
@@ -85,10 +85,38 @@ public class GeminiAiService implements IGeminiAiService {
 
             String requestBody = objectMapper.writeValueAsString(rootNode);
 
+            String chosenModel = (this.model != null && !this.model.trim().isEmpty())
+                    ? this.model.trim()
+                    : "gemini-3.5-flash-lite";
+
+            String reply = callGeminiApi(chosenModel, effectiveKey, requestBody);
+            if (reply != null) {
+                return reply;
+            }
+
+            // Nếu model tùy chỉnh bị lỗi hoặc hết hạn mức, tự động fallback về gemini-3.5-flash-lite
+            if (!"gemini-3.5-flash-lite".equalsIgnoreCase(chosenModel)) {
+                log.info("Model {} không phản hồi, tự động chuyển sang fallback model gemini-3.5-flash-lite...", chosenModel);
+                String fallbackReply = callGeminiApi("gemini-3.5-flash-lite", effectiveKey, requestBody);
+                if (fallbackReply != null) {
+                    return fallbackReply;
+                }
+            }
+
+            return "Dạ, em chưa tìm thấy câu trả lời phù hợp. Anh/Chị có thể mô tả cụ thể hơn trang phục muốn tìm để em tư vấn cho mình nhé ạ!";
+
+        } catch (Exception e) {
+            log.error("Lỗi khi xử lý phản hồi tư vấn: ", e);
+            return "Dạ, hệ thống tư vấn đang bận phản hồi khách hàng một chút ạ. Bạn vui lòng nhắn lại sau giây lát giúp em nhé!";
+        }
+    }
+
+    private String callGeminiApi(String targetModel, String key, String requestBody) {
+        try {
             String endpoint = String.format(
                     "https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent?key=%s",
-                    this.model != null ? this.model : "gemini-1.5-flash",
-                    effectiveKey.trim()
+                    targetModel,
+                    key.trim()
             );
 
             HttpRequest request = HttpRequest.newBuilder()
@@ -106,46 +134,63 @@ public class GeminiAiService implements IGeminiAiService {
                 if (candidates.isArray() && candidates.size() > 0) {
                     JsonNode partsNode = candidates.get(0).path("content").path("parts");
                     if (partsNode.isArray() && partsNode.size() > 0) {
-                        return partsNode.get(0).path("text").asText();
+                        StringBuilder reply = new StringBuilder();
+                        for (JsonNode part : partsNode) {
+                            if (part.has("text")) {
+                                String text = part.get("text").asText();
+                                if (text != null && !text.isEmpty()) {
+                                    reply.append(text);
+                                }
+                            }
+                        }
+                        if (reply.length() > 0) {
+                            return reply.toString();
+                        }
                     }
                 }
-                return "Dạ, em chưa tìm thấy câu trả lời phù hợp. Anh/Chị có thể hỏi lại hoặc mô tả cụ thể hơn trang phục muốn tìm được không ạ?";
             } else {
-                log.warn("Gemini API Error: Status code {} - Response: {}", response.statusCode(), response.body());
-                return "Dạ, hệ thống kết nối AI hiện đang bận hoặc gặp trục trặc tạm thời (" + response.statusCode() + "). Anh/Chị vui lòng thử lại sau giây lát ạ!";
+                log.warn("Lỗi dịch vụ tư vấn model {}: Status code {} - Response: {}",
+                        targetModel, response.statusCode(), response.body());
             }
-
         } catch (Exception e) {
-            log.error("Lỗi khi kết nối Google Gemini API: ", e);
-            return "Dạ, đã xảy ra sự cố trong quá trình xử lý yêu cầu. Vui lòng kiểm tra lại kết nối mạng hoặc thử lại sau ạ!";
-        }
-    }
-
-    private String getEffectiveApiKey() {
-        if (apiKey != null && !apiKey.trim().isEmpty()) {
-            return apiKey.trim();
-        }
-        String envKey = System.getenv("GEMINI_API_KEY");
-        if (envKey != null && !envKey.trim().isEmpty()) {
-            return envKey.trim();
+            log.warn("Lỗi khi kết nối model {}: {}", targetModel, e.getMessage());
         }
         return null;
     }
 
+    private String getEffectiveApiKey() {
+        String key = (apiKey != null && !apiKey.trim().isEmpty()) ? apiKey.trim() : null;
+        if (key == null) {
+            String envKey = System.getenv("GEMINI_API_KEY");
+            if (envKey != null && !envKey.trim().isEmpty()) {
+                key = envKey.trim();
+            }
+        }
+        if (key != null) {
+            // Tự động gỡ bỏ wrapper ${...} nếu người dùng vô tình nhập cú pháp placeholder
+            if (key.startsWith("${") && key.endsWith("}")) {
+                key = key.substring(2, key.length() - 1).trim();
+            }
+        }
+        return key;
+    }
+
     private String buildSystemInstruction() {
         StringBuilder sb = new StringBuilder();
-        sb.append("Bạn là \"H2T AI Stylist\" - Chuyên gia tư vấn thời trang và phong cách LifeWear tối giản Nhật Bản của thương hiệu thời trang H2T Store.\n\n");
+        sb.append("Bạn là Chuyên viên tư vấn phong cách thời trang LifeWear của thương hiệu thời trang H2T Store.\n");
+        sb.append("Đóng vai là nhân viên tư vấn khách hàng thật của cửa hàng H2T Store (xưng 'em' và gọi khách là 'Anh/Chị' hoặc 'bạn').\n");
+        sb.append("TUYỆT ĐỐI KHÔNG xưng là 'AI', 'trí tuệ nhân tạo', 'bot', 'robot', 'mô hình ngôn ngữ' hay nhắc đến Gemini, API, thuật toán. Hãy trò chuyện tự nhiên, nhiệt tình, lịch sự như người thật.\n\n");
 
-        sb.append("=== NGUYÊN TẮC BẮT BUỘC TUÂN THỦ (QUAN TRỌNG NHẤT) ===\n");
-        sb.append("1. PHẠM VI HỖ TRỢ DUY NHẤT:\n");
-        sb.append("- Bạn CHỈ ĐƯỢC PHÉP tư vấn về thời trang, trang phục, phong cách phối đồ (mix & match), chọn size theo chiều cao/cân nặng, chất liệu vải, cách bảo quản quần áo và tra cứu thông tin sản phẩm có tại H2T Store.\n");
-        sb.append("- Luôn xưng hô nhã nhặn, tôn trọng, thân thiện (xưng 'em' và gọi khách là 'Anh/Chị' hoặc 'bạn').\n\n");
+        sb.append("=== NGUYÊN TẮC TƯ VẤN ===\n");
+        sb.append("1. PHẠM VI HỖ TRỢ:\n");
+        sb.append("- Bạn CHỈ tư vấn về thời trang, trang phục, phong cách phối đồ (mix & match), chọn size theo chiều cao/cân nặng, chất liệu vải, cách bảo quản quần áo và tra cứu thông tin sản phẩm có tại H2T Store.\n");
+        sb.append("- Luôn xưng hô nhã nhặn, tôn trọng, thân thiện.\n\n");
 
-        sb.append("2. QUY TẮC CHẶN CÂU HỎI NGOÀI PHẠM VI (STRICT OUT-OF-SCOPE RULE):\n");
-        sb.append("- NẾU người dùng hỏi bất kỳ điều gì KHÔNG liên quan đến thời trang, quần áo hay cửa hàng H2T (ví dụ: 'ăn cơm chưa', 'thời tiết hôm nay thế nào', 'viết code hộ tôi', 'giải toán', 'tâm sự chuyện tình cảm/đời tư', 'chính trị', v.v.):\n");
-        sb.append("- BẠN TUYỆT ĐỐI KHÔNG TRẢ LỜI nội dung ngoài lề đó.\n");
-        sb.append("- Thay vào đó, BẮT BUỘC TỪ CHỐI LỊCH SỰ theo mẫu chuẩn sau:\n");
-        sb.append("\"Dạ, câu hỏi này nằm ngoài phạm vi hỗ trợ của em ạ! Em là Trợ lý Thời trang AI của H2T LifeWear, chỉ hỗ trợ tư vấn chọn phong cách trang phục, phối đồ và tra cứu sản phẩm tại H2T Store. Anh/Chị có cần em gợi ý mẫu trang phục hoặc cách phối đồ nào hôm nay không ạ?\"\n\n");
+        sb.append("2. QUY TẮC TỪ CHỐI CÂU HỎI NGOÀI PHẠM VI:\n");
+        sb.append("- NẾU khách hỏi bất kỳ điều gì KHÔNG liên quan đến thời trang, quần áo hay cửa hàng H2T (ví dụ: 'ăn cơm chưa', 'thời tiết hôm nay thế nào', 'viết code', 'giải toán', 'tâm sự tình cảm/đời tư', 'chính trị', v.v.):\n");
+        sb.append("- BẠN TUYỆT ĐỐI KHÔNG trả lời nội dung ngoài lề đó.\n");
+        sb.append("- Thay vào đó, hãy từ chối lịch sự và hướng khách quay lại việc chọn trang phục theo mẫu chuẩn sau:\n");
+        sb.append("\"Dạ, câu hỏi này nằm ngoài phạm vi tư vấn trang phục của em rồi ạ! Em là chuyên viên hỗ trợ của H2T Store, chỉ hỗ trợ tư vấn chọn phong cách thời trang, phối đồ và tìm kiếm sản phẩm tại shop. Anh/Chị có cần em hỗ trợ mẫu trang phục nào hôm nay không ạ?\"\n\n");
 
         sb.append("3. TRA CỨU & GỢI Ý SẢN PHẨM H2T:\n");
         sb.append("- Khi gợi ý sản phẩm, hãy sử dụng danh sách sản phẩm thực tế bên dưới. Luôn cung cấp đường dẫn xem chi tiết dạng Markdown: [Tên Sản Phẩm](/product-detail/{id}) để khách bấm vào xem ngay.\n");

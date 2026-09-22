@@ -34,7 +34,7 @@ export default function AuthModal() {
   // Form states
   const [loginEmail, setLoginEmail] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
-  const [loginRemember, setLoginRemember] = useState(true);
+  const [loginRemember, setLoginRemember] = useState(false);
 
   const [regName, setRegName] = useState('');
   const [regEmail, setRegEmail] = useState('');
@@ -59,12 +59,17 @@ export default function AuthModal() {
     window.openAuthModal = ({ mode = 'login' } = {}) => {
       setCurrentMode(mode);
       setIsPasswordVisible(false);
+      setLoginEmail('');
+      setLoginPassword('');
+      setLoginRemember(false);
       setIsOpen(true);
       document.body.classList.add('overflow-hidden');
     };
 
     window.closeAuthModal = () => {
       setIsOpen(false);
+      setLoginEmail('');
+      setLoginPassword('');
       document.body.classList.remove('overflow-hidden');
     };
 
@@ -94,6 +99,9 @@ export default function AuthModal() {
 
   const handleClose = () => {
     setIsOpen(false);
+    setLoginEmail('');
+    setLoginPassword('');
+    setLoginRemember(false);
     document.body.classList.remove('overflow-hidden');
   };
 
@@ -198,14 +206,14 @@ export default function AuthModal() {
       <div
         className="auth-modal-backdrop fixed inset-0 z-[9999] bg-ink/65 backdrop-blur-sm flex items-center justify-center p-4 transition-opacity duration-300"
         onClick={(e) => {
-          if (e.target.id === 'auth-modal-overlay') handleClose();
+          if (e.target === e.currentTarget) handleClose();
         }}
       >
-        {/* Click Outside Area */}
-        <div className="fixed inset-0" id="auth-modal-overlay" />
-
         {/* Main Modal Card */}
-        <div className="auth-modal-card relative z-10 w-full max-w-md bg-white rounded-3xl shadow-2xl border border-stone-200/80 p-6 sm:p-8 overflow-hidden transform transition-all duration-300 ease-out select-none">
+        <div
+          className="auth-modal-card relative z-10 w-full max-w-md bg-white rounded-3xl shadow-2xl border border-stone-200/80 p-6 sm:p-8 overflow-hidden transform transition-all duration-300 ease-out"
+          onClick={(e) => e.stopPropagation()}
+        >
           {/* Top Close Button */}
           <button
             type="button"
@@ -299,12 +307,19 @@ export default function AuthModal() {
                 onSubmit={handleLoginSubmit}
                 className="space-y-4 text-xs"
               >
+                {/* Anti-browser autofill dummy fields */}
+                <input type="text" name="h2t_prevent_user" style={{ display: 'none' }} tabIndex={-1} autoComplete="off" />
+                <input type="password" name="h2t_prevent_pass" style={{ display: 'none' }} tabIndex={-1} autoComplete="new-password" />
+
                 {/* Email / Username Field */}
                 <div>
-                  <label className="block font-medium text-ink mb-1.5" htmlFor="login-email">
+                  <label className="block font-medium text-ink mb-1.5 cursor-pointer" htmlFor="login-email">
                     Email hoặc Tên đăng nhập
                   </label>
-                  <div className="flex items-center w-full h-11 px-3.5 bg-washi rounded-xl border border-subtle focus-within:bg-white focus-within:border-ink focus-within:ring-1 focus-within:ring-ink transition gap-2.5">
+                  <div
+                    className="flex items-center w-full h-11 px-3.5 bg-washi rounded-xl border border-subtle focus-within:bg-white focus-within:border-ink focus-within:ring-1 focus-within:ring-ink transition gap-2.5 cursor-text"
+                    onClick={() => document.getElementById('login-email')?.focus()}
+                  >
                     <svg
                       className="w-4 h-4 text-stone shrink-0 pointer-events-none"
                       fill="none"
@@ -321,12 +336,15 @@ export default function AuthModal() {
                     <input
                       id="login-email"
                       type="text"
-                      name="email"
+                      name="h2t_login_user"
+                      autoComplete="off"
+                      autoCorrect="off"
+                      spellCheck="false"
                       required
                       value={loginEmail}
                       onChange={(e) => setLoginEmail(e.target.value)}
                       placeholder="Nhập email hoặc tên đăng nhập của bạn"
-                      className="w-full h-full bg-transparent border-none outline-none text-xs text-ink placeholder-stone-400 p-0 focus:outline-none focus:ring-0"
+                      className="flex-1 w-full h-full bg-transparent border-none outline-none text-xs text-ink placeholder-stone-400 p-0 focus:outline-none focus:ring-0 cursor-text select-text"
                     />
                   </div>
                 </div>
@@ -334,7 +352,7 @@ export default function AuthModal() {
                 {/* Password Field */}
                 <div>
                   <div className="flex items-center justify-between mb-1.5">
-                    <label className="block font-medium text-ink" htmlFor="login-password">
+                    <label className="block font-medium text-ink cursor-pointer" htmlFor="login-password">
                       Mật khẩu
                     </label>
                     <button
@@ -349,7 +367,14 @@ export default function AuthModal() {
                       Quên mật khẩu?
                     </button>
                   </div>
-                  <div className="flex items-center w-full h-11 px-3.5 bg-washi rounded-xl border border-subtle focus-within:bg-white focus-within:border-ink focus-within:ring-1 focus-within:ring-ink transition gap-2.5">
+                  <div
+                    className="flex items-center w-full h-11 px-3.5 bg-washi rounded-xl border border-subtle focus-within:bg-white focus-within:border-ink focus-within:ring-1 focus-within:ring-ink transition gap-2.5 cursor-text"
+                    onClick={(e) => {
+                      if (!e.target.closest('#toggle-login-pwd')) {
+                        document.getElementById('login-password')?.focus();
+                      }
+                    }}
+                  >
                     <svg
                       className="w-4 h-4 text-stone shrink-0 pointer-events-none"
                       fill="none"
@@ -366,12 +391,13 @@ export default function AuthModal() {
                     <input
                       id="login-password"
                       type={isPasswordVisible ? 'text' : 'password'}
-                      name="password"
+                      name="h2t_login_key"
+                      autoComplete="new-password"
                       required
                       value={loginPassword}
                       onChange={(e) => setLoginPassword(e.target.value)}
                       placeholder="Nhập mật khẩu"
-                      className="w-full h-full bg-transparent border-none outline-none text-xs text-ink placeholder-stone-400 p-0 focus:outline-none focus:ring-0"
+                      className="flex-1 w-full h-full bg-transparent border-none outline-none text-xs text-ink placeholder-stone-400 p-0 focus:outline-none focus:ring-0 cursor-text select-text"
                     />
                     <button
                       type="button"

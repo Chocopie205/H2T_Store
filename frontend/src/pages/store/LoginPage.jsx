@@ -240,7 +240,7 @@ export default function LoginPage() {
           {/* Right Column: Interactive Login / Register Form Box */}
           <div className="lg:col-span-6 xl:col-span-6 flex justify-center">
             <div
-              className="w-full max-w-lg lg:max-w-xl bg-white rounded-3xl shadow-xl border border-stone-200/80 p-6 sm:p-8 select-none transition-all duration-300"
+              className="w-full max-w-lg lg:max-w-xl bg-white rounded-3xl shadow-xl border border-stone-200/80 p-6 sm:p-8 transition-all duration-300"
               id="page-auth-box"
             >
               {/* Brand Header */}
@@ -309,9 +309,14 @@ export default function LoginPage() {
               {pageMode === 'login' && (
                 <form
                   id="page-login-form"
+                  autoComplete="off"
                   className="space-y-4 text-xs"
                   onSubmit={handleLoginSubmit}
                 >
+                  {/* Anti-browser autofill dummy fields */}
+                  <input type="text" name="h2t_prevent_user" style={{ display: 'none' }} tabIndex={-1} autoComplete="off" />
+                  <input type="password" name="h2t_prevent_pass" style={{ display: 'none' }} tabIndex={-1} autoComplete="new-password" />
+
                   {isAdminRedirect && (
                     <div className="p-3.5 rounded-2xl bg-amber-50/90 border border-amber-200/80 text-amber-950 text-xs flex items-center gap-2 shadow-xs">
                       <span className="text-base shrink-0">🛡️</span>
@@ -322,10 +327,13 @@ export default function LoginPage() {
                   )}
 
                   <div>
-                    <label className="block font-medium text-ink mb-1.5" htmlFor="p-login-email">
+                    <label className="block font-medium text-ink mb-1.5 cursor-pointer" htmlFor="p-login-email">
                       Email hoặc Tên đăng nhập
                     </label>
-                    <div className="flex items-center w-full h-11 px-3.5 bg-washi rounded-xl border border-subtle focus-within:bg-white focus-within:border-ink focus-within:ring-1 focus-within:ring-ink transition gap-2.5">
+                    <div
+                      className="flex items-center w-full h-11 px-3.5 bg-washi rounded-xl border border-subtle focus-within:bg-white focus-within:border-ink focus-within:ring-1 focus-within:ring-ink transition gap-2.5 cursor-text"
+                      onClick={() => document.getElementById('p-login-email')?.focus()}
+                    >
                       <svg
                         className="w-4 h-4 text-stone shrink-0 pointer-events-none"
                         fill="none"
@@ -342,12 +350,15 @@ export default function LoginPage() {
                       <input
                         id="p-login-email"
                         type="text"
-                        name="email"
+                        name="h2t_login_user"
+                        autoComplete="off"
+                        autoCorrect="off"
+                        spellCheck="false"
                         required
                         placeholder="Nhập email hoặc tên đăng nhập của bạn"
                         value={loginEmail}
                         onChange={(e) => setLoginEmail(e.target.value)}
-                        className="w-full h-full bg-transparent border-none outline-none text-xs text-ink placeholder-stone-400 p-0 focus:outline-none focus:ring-0"
+                        className="flex-1 w-full h-full bg-transparent border-none outline-none text-xs text-ink placeholder-stone-400 p-0 focus:outline-none focus:ring-0 cursor-text select-text"
                         style={{ outline: 'none', border: 'none', boxShadow: 'none', padding: 0 }}
                       />
                     </div>
@@ -355,7 +366,7 @@ export default function LoginPage() {
 
                   <div>
                     <div className="flex items-center justify-between mb-1.5">
-                      <label className="font-medium text-ink" htmlFor="p-login-password">
+                      <label className="font-medium text-ink cursor-pointer" htmlFor="p-login-password">
                         Mật khẩu
                       </label>
                       <button
@@ -370,7 +381,14 @@ export default function LoginPage() {
                         Quên mật khẩu?
                       </button>
                     </div>
-                    <div className="flex items-center w-full h-11 px-3.5 bg-washi rounded-xl border border-subtle focus-within:bg-white focus-within:border-ink focus-within:ring-1 focus-within:ring-ink transition gap-2.5">
+                    <div
+                      className="flex items-center w-full h-11 px-3.5 bg-washi rounded-xl border border-subtle focus-within:bg-white focus-within:border-ink focus-within:ring-1 focus-within:ring-ink transition gap-2.5 cursor-text"
+                      onClick={(e) => {
+                        if (!e.target.closest('.btn-toggle-page-pwd')) {
+                          document.getElementById('p-login-password')?.focus();
+                        }
+                      }}
+                    >
                       <svg
                         className="w-4 h-4 text-stone shrink-0 pointer-events-none"
                         fill="none"
@@ -387,13 +405,13 @@ export default function LoginPage() {
                       <input
                         id="p-login-password"
                         type={isPassShown ? 'text' : 'password'}
-                        name="password"
+                        name="h2t_login_key"
                         autoComplete="new-password"
                         required
                         placeholder="Nhập mật khẩu"
                         value={loginPassword}
                         onChange={(e) => setLoginPassword(e.target.value)}
-                        className="w-full h-full bg-transparent border-none outline-none text-xs text-ink placeholder-stone-400 p-0 focus:outline-none focus:ring-0"
+                        className="flex-1 w-full h-full bg-transparent border-none outline-none text-xs text-ink placeholder-stone-400 p-0 focus:outline-none focus:ring-0 cursor-text select-text"
                         style={{ outline: 'none', border: 'none', boxShadow: 'none', padding: 0 }}
                       />
                       <button

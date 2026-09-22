@@ -35,9 +35,14 @@ public class SupportTicket {
     @Column(name = "created_at")
     private LocalDateTime createdAt = LocalDateTime.now();
 
-    @OneToMany(mappedBy = "ticket", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
-    @OrderBy("createdAt ASC")
-    private java.util.List<SupportTicketMessage> replies = new java.util.ArrayList<>();
+    @Column(name = "admin_reply", columnDefinition = "TEXT")
+    private String adminReply;
+
+    @Column(name = "replied_at")
+    private LocalDateTime repliedAt;
+
+    @Column(name = "replied_by", length = 100)
+    private String repliedBy;
 
     public SupportTicket() {
     }
@@ -125,11 +130,42 @@ public class SupportTicket {
         this.createdAt = createdAt;
     }
 
-    public java.util.List<SupportTicketMessage> getReplies() {
-        return replies;
+    public String getAdminReply() {
+        return adminReply;
     }
 
-    public void setReplies(java.util.List<SupportTicketMessage> replies) {
-        this.replies = replies;
+    public void setAdminReply(String adminReply) {
+        this.adminReply = adminReply;
+    }
+
+    public LocalDateTime getRepliedAt() {
+        return repliedAt;
+    }
+
+    public void setRepliedAt(LocalDateTime repliedAt) {
+        this.repliedAt = repliedAt;
+    }
+
+    public String getRepliedBy() {
+        return repliedBy;
+    }
+
+    public void setRepliedBy(String repliedBy) {
+        this.repliedBy = repliedBy;
+    }
+
+    @Transient
+    public java.util.List<java.util.Map<String, Object>> getReplies() {
+        java.util.List<java.util.Map<String, Object>> list = new java.util.ArrayList<>();
+        if (this.adminReply != null && !this.adminReply.trim().isEmpty()) {
+            java.util.Map<String, Object> r = new java.util.HashMap<>();
+            r.put("id", this.id != null ? this.id : 1L);
+            r.put("sender", "agent");
+            r.put("senderName", this.repliedBy != null ? this.repliedBy : "H2T Support");
+            r.put("text", this.adminReply);
+            r.put("createdAt", this.repliedAt != null ? this.repliedAt : this.createdAt);
+            list.add(r);
+        }
+        return list;
     }
 }

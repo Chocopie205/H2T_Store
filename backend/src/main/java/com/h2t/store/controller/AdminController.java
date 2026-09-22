@@ -41,6 +41,20 @@ public class AdminController {
     }
 
     /**
+     * GET /api/admin/analytics/revenue
+     * Báo cáo phân tích doanh thu thời gian thực theo chu kỳ hoặc khoảng ngày tùy chọn
+     */
+    @GetMapping("/analytics/revenue")
+    public ResponseEntity<ApiResponse<RevenueAnalyticsDto>> getRevenueAnalytics(
+            @RequestParam(defaultValue = "MONTHLY") String period,
+            @RequestParam(required = false) String startDate,
+            @RequestParam(required = false) String endDate
+    ) {
+        RevenueAnalyticsDto analytics = adminService.getRevenueAnalytics(period, startDate, endDate);
+        return ResponseEntity.ok(ApiResponse.success("Lấy báo cáo phân tích doanh thu thành công", analytics));
+    }
+
+    /**
      * GET /api/admin/products
      * Danh sách toàn bộ sản phẩm (kể cả active=false) có phân trang và tìm kiếm.
      */

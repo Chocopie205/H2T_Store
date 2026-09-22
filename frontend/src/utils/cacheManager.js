@@ -140,7 +140,7 @@ export async function clearAllH2TCache(reload = true) {
 
   try {
     const confirmed = confirm(
-      'Bạn có muốn dọn sạch bộ nhớ đệm cũ và tải lại dữ liệu mới nhất từ CSDL SQLite không?'
+      'Bạn có muốn dọn sạch bộ nhớ đệm cũ và tải lại dữ liệu mới nhất không?'
     );
     if (!confirmed) return;
 

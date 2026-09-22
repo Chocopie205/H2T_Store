@@ -216,7 +216,7 @@ export default function Footer() {
               id="footer-clear-cache-btn"
               onClick={() => window.clearH2TCache && window.clearH2TCache()}
               className="hover:text-rose-600 transition cursor-pointer flex items-center gap-1 text-[10px] text-stone/80 hover:underline"
-              title="Xóa bộ nhớ đệm và nạp dữ liệu mới nhất từ CSDL SQLite"
+              title="Xóa bộ nhớ đệm và nạp dữ liệu mới nhất"
             >
               🔄 <span>Làm mới dữ liệu (Xóa cache)</span>
             </button>

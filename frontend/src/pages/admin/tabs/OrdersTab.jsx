@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { STORAGE_KEYS } from '../../../constants/storageKeys.js';
 import { formatVND, formatDate } from '../../../utils/formatters.js';
 import { showToast } from '../../../components/Toast.jsx';
 import { apiClient } from '../../../services/apiClient.js';
@@ -158,7 +157,7 @@ export default function OrdersTab() {
     await fetchOrders();
     showToast({
       title: 'Đã cập nhật đơn hàng! 🔄',
-      message: 'Dữ liệu đơn hàng đã được đồng bộ chuẩn xác từ SQLite.',
+      message: 'Dữ liệu đơn hàng đã được đồng bộ chuẩn xác.',
       type: 'success',
     });
   };
@@ -280,7 +279,7 @@ export default function OrdersTab() {
               onClick={handleRefresh}
               disabled={refreshing}
               className="px-4 py-2.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs font-semibold flex items-center justify-center gap-2 transition cursor-pointer active:scale-95 whitespace-nowrap shadow-2xs"
-              title="Đồng bộ lại danh sách đơn hàng mới nhất từ SQLite"
+              title="Đồng bộ lại danh sách đơn hàng mới nhất"
             >
               {refreshing ? (
                 <svg

@@ -28,7 +28,7 @@ export default function StoreLayout() {
   const isSolidWhite = !isTransparentPage;
 
   // Khoảng đệm đáy trên giao diện di động cho thanh điều hướng đáy cố định (ngoại trừ trang chi tiết sản phẩm)
-  const isProductDetail = path.startsWith('/product-detail');
+  const isProductDetail = path.startsWith('/product-detail') || path.startsWith('/product');
 
   return (
     <div className={`min-h-screen flex flex-col ${isProductDetail ? '' : 'pb-16 md:pb-0'}`}>

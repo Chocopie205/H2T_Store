@@ -65,7 +65,9 @@ export default function App() {
             <Route path="/" element={<HomePage />} />
             <Route path="/catalog" element={<CatalogPage />} />
             <Route path="/product-detail" element={<ProductDetailPage />} />
+            <Route path="/product-detail/:id" element={<ProductDetailPage />} />
             <Route path="/product" element={<ProductDetailPage />} />
+            <Route path="/product/:id" element={<ProductDetailPage />} />
             <Route path="/checkout" element={<CheckoutPage />} />
             <Route path="/orders" element={<OrdersPage />} />
             <Route path="/wishlist" element={<WishlistPage />} />
@@ -83,29 +85,6 @@ export default function App() {
 
           {/* ================= CỔNG QUẢN TRỊ VIÊN (Bố cục độc lập) ================= */}
           <Route path="/admin" element={<AdminPage />} />
-
-          {/* ================= ĐIỀU HƯỚNG TƯƠNG THÍCH NGƯỢC CHO URL CŨ .HTML ================= */}
-          <Route path="/index.html" element={<LegacyRedirect to="/" />} />
-          <Route path="/catalog.html" element={<LegacyRedirect to="/catalog" />} />
-          <Route path="/pages/catalog.html" element={<LegacyRedirect to="/catalog" />} />
-          <Route
-            path="/pages/product-detail.html"
-            element={<LegacyRedirect to="/product-detail" />}
-          />
-          <Route path="/pages/checkout.html" element={<LegacyRedirect to="/checkout" />} />
-          <Route path="/pages/orders.html" element={<LegacyRedirect to="/orders" />} />
-          <Route path="/pages/wishlist.html" element={<LegacyRedirect to="/wishlist" />} />
-          <Route path="/pages/track-order.html" element={<LegacyRedirect to="/track-order" />} />
-          <Route path="/pages/size-guide.html" element={<LegacyRedirect to="/size-guide" />} />
-          <Route path="/pages/faq.html" element={<LegacyRedirect to="/faq" />} />
-          <Route path="/pages/about.html" element={<LegacyRedirect to="/about" />} />
-          <Route path="/pages/contact.html" element={<LegacyRedirect to="/contact" />} />
-          <Route path="/pages/lookbook.html" element={<LegacyRedirect to="/lookbook" />} />
-          <Route path="/pages/careers.html" element={<LegacyRedirect to="/careers" />} />
-          <Route path="/pages/login.html" element={<LegacyRedirect to="/login" />} />
-          <Route path="/pages/profile.html" element={<LegacyRedirect to="/profile" />} />
-          <Route path="/pages/admin.html" element={<LegacyRedirect to="/admin" />} />
-          <Route path="/pages/404.html" element={<LegacyRedirect to="/404" />} />
 
           {/* ================= TUYẾN ĐƯỜNG DỰ PHÒNG BẮT TẤT CẢ CÁC TRANG KHÔNG TỒN TẠI (404) ================= */}
           <Route element={<StoreLayout />}>

@@ -1,8 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { formatVND, formatDate } from '../../../utils/formatters.js';
 import { apiClient } from '../../../services/apiClient.js';
-import { STORAGE_KEYS } from '../../../constants/storageKeys.js';
-import { orderService } from '../../../services/orderService.js';
 import { showToast } from '../../../components/Toast.jsx';
 import { getAdminAuthHeaders, handleAdminSessionExpired } from '../../../utils/authHelpers.js';
 
@@ -35,50 +33,267 @@ function createAreaPath(points, height) {
   return `${spline} L ${last.x.toFixed(1)},${height} L ${first.x.toFixed(1)},${height} Z`;
 }
 
-function getTimeSeries(period) {
-  switch (period) {
-    case 'DAILY':
-      return {
-        labels: ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'],
-        series1: [18.4, 22.1, 19.5, 27.8, 32.4, 45.0, 38.6],
-        series2: [15, 18, 16, 24, 28, 40, 32],
-        currentEarning: 38600000,
-        currentSales: 32,
-        prevSummary: '+18.2% so với tuần trước',
-      };
-    case 'WEEKLY':
-      return {
-        labels: ['Tuần 1', 'Tuần 2', 'Tuần 3', 'Tuần 4'],
-        series1: [48.5, 62.0, 75.4, 86.8],
-        series2: [52, 68, 81, 94],
-        currentEarning: 86800000,
-        currentSales: 94,
-        prevSummary: '+21.5% so với tháng trước',
-      };
-    case 'YEARLY':
-      return {
-        labels: ['2023', '2024', '2025', '2026'],
-        series1: [420.0, 680.0, 950.0, 1420.0],
-        series2: [510, 790, 1120, 1680],
-        currentEarning: 1420000000,
-        currentSales: 1680,
-        prevSummary: '+49.4% tăng trưởng năm',
-      };
-    case 'MONTHLY':
-    default:
-      return {
-        labels: ['T4/26', 'T5/26', 'T6/26', 'T7/26', 'T8/26', 'T9/26'],
-        series1: [78.0, 92.0, 110.0, 105.0, 122.0, 142.0],
-        series2: [68, 82, 98, 91, 108, 125],
-        currentEarning: 142000000,
-        currentSales: 125,
-        prevSummary: '+16.4% so với tháng 8',
-      };
+function createLinePath(points) {
+  if (!points || points.length === 0) return '';
+  return points.map((p, idx) => `${idx === 0 ? 'M' : 'L'} ${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+}
+
+function calculateSQLiteAnalytics(orders, products, period, isCustomActive, startDateStr, endDateStr) {
+  const safeOrders = Array.isArray(orders) ? orders : [];
+  const productMap = new Map();
+  if (Array.isArray(products)) {
+    products.forEach((p) => {
+      if (p && p.id) productMap.set(p.id, p);
+    });
   }
+
+  const parseOrderDate = (o) => {
+    if (!o) return null;
+    const raw = o.createdAt || o.created_at || o.date;
+    if (!raw) return null;
+    const d = new Date(raw);
+    return isNaN(d.getTime()) ? null : d;
+  };
+
+  let filteredOrders = safeOrders;
+  let labels = [];
+  let revenueSeries = [];
+  let orderSeries = [];
+  let completedRevenueSeries = [];
+
+  const now = new Date();
+
+  if (isCustomActive && startDateStr && endDateStr) {
+    const sDate = new Date(startDateStr + 'T00:00:00');
+    const eDate = new Date(endDateStr + 'T23:59:59');
+
+    filteredOrders = safeOrders.filter((o) => {
+      const d = parseOrderDate(o);
+      if (!d) return false;
+      return d >= sDate && d <= eDate;
+    });
+
+    const dayDiff = Math.max(1, Math.round((eDate.getTime() - sDate.getTime()) / (1000 * 60 * 60 * 24)));
+    if (dayDiff <= 14) {
+      for (let i = 0; i <= dayDiff; i++) {
+        const cur = new Date(sDate.getTime() + i * 24 * 60 * 60 * 1000);
+        const dayStr = `${cur.getDate().toString().padStart(2, '0')}/${(cur.getMonth() + 1).toString().padStart(2, '0')}`;
+        labels.push(dayStr);
+
+        const bucket = filteredOrders.filter((o) => {
+          const od = parseOrderDate(o);
+          return (
+            od &&
+            od.getDate() === cur.getDate() &&
+            od.getMonth() === cur.getMonth() &&
+            od.getFullYear() === cur.getFullYear()
+          );
+        });
+
+        const rev = bucket.reduce((sum, o) => sum + Number(o.summary?.total || o.total || 0), 0);
+        const compRev = bucket
+          .filter((o) => (o.status || '').toUpperCase() === 'COMPLETED')
+          .reduce((sum, o) => sum + Number(o.summary?.total || o.total || 0), 0);
+
+        revenueSeries.push(Math.round((rev / 1000000) * 100) / 100);
+        completedRevenueSeries.push(Math.round((compRev / 1000000) * 100) / 100);
+        orderSeries.push(bucket.length);
+      }
+    } else {
+      const segments = 7;
+      const stepMs = (eDate.getTime() - sDate.getTime()) / segments;
+      for (let i = 0; i < segments; i++) {
+        const bStart = new Date(sDate.getTime() + i * stepMs);
+        const bEnd = new Date(sDate.getTime() + (i + 1) * stepMs);
+        const dayStr = `${bStart.getDate().toString().padStart(2, '0')}/${(bStart.getMonth() + 1).toString().padStart(2, '0')}`;
+        labels.push(dayStr);
+
+        const bucket = filteredOrders.filter((o) => {
+          const od = parseOrderDate(o);
+          return od && od >= bStart && od <= bEnd;
+        });
+
+        const rev = bucket.reduce((sum, o) => sum + Number(o.summary?.total || o.total || 0), 0);
+        const compRev = bucket
+          .filter((o) => (o.status || '').toUpperCase() === 'COMPLETED')
+          .reduce((sum, o) => sum + Number(o.summary?.total || o.total || 0), 0);
+
+        revenueSeries.push(Math.round((rev / 1000000) * 100) / 100);
+        completedRevenueSeries.push(Math.round((compRev / 1000000) * 100) / 100);
+        orderSeries.push(bucket.length);
+      }
+    }
+  } else if (period === 'DAILY') {
+    const dayNames = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date(now.getTime() - i * 24 * 60 * 60 * 1000);
+      labels.push(dayNames[d.getDay()]);
+
+      const bucket = safeOrders.filter((o) => {
+        const od = parseOrderDate(o);
+        return (
+          od &&
+          od.getDate() === d.getDate() &&
+          od.getMonth() === d.getMonth() &&
+          od.getFullYear() === d.getFullYear()
+        );
+      });
+
+      const rev = bucket.reduce((sum, o) => sum + Number(o.summary?.total || o.total || 0), 0);
+      const compRev = bucket
+        .filter((o) => (o.status || '').toUpperCase() === 'COMPLETED')
+        .reduce((sum, o) => sum + Number(o.summary?.total || o.total || 0), 0);
+
+      revenueSeries.push(Math.round((rev / 1000000) * 100) / 100);
+      completedRevenueSeries.push(Math.round((compRev / 1000000) * 100) / 100);
+      orderSeries.push(bucket.length);
+    }
+  } else if (period === 'WEEKLY') {
+    for (let w = 1; w <= 4; w++) {
+      labels.push(`Tuần ${w}`);
+
+      const bucket = safeOrders.filter((o) => {
+        const od = parseOrderDate(o);
+        if (!od) return false;
+        if (od.getFullYear() !== now.getFullYear() || od.getMonth() !== now.getMonth()) return false;
+        const orderWeek = Math.min(4, Math.floor((od.getDate() - 1) / 7) + 1);
+        return orderWeek === w;
+      });
+
+      const rev = bucket.reduce((sum, o) => sum + Number(o.summary?.total || o.total || 0), 0);
+      const compRev = bucket
+        .filter((o) => (o.status || '').toUpperCase() === 'COMPLETED')
+        .reduce((sum, o) => sum + Number(o.summary?.total || o.total || 0), 0);
+
+      revenueSeries.push(Math.round((rev / 1000000) * 100) / 100);
+      completedRevenueSeries.push(Math.round((compRev / 1000000) * 100) / 100);
+      orderSeries.push(bucket.length);
+    }
+  } else if (period === 'YEARLY') {
+    const curYear = now.getFullYear();
+    for (let y = curYear - 3; y <= curYear; y++) {
+      labels.push(String(y));
+
+      const bucket = safeOrders.filter((o) => {
+        const od = parseOrderDate(o);
+        return od && od.getFullYear() === y;
+      });
+
+      const rev = bucket.reduce((sum, o) => sum + Number(o.summary?.total || o.total || 0), 0);
+      const compRev = bucket
+        .filter((o) => (o.status || '').toUpperCase() === 'COMPLETED')
+        .reduce((sum, o) => sum + Number(o.summary?.total || o.total || 0), 0);
+
+      revenueSeries.push(Math.round((rev / 1000000) * 100) / 100);
+      completedRevenueSeries.push(Math.round((compRev / 1000000) * 100) / 100);
+      orderSeries.push(bucket.length);
+    }
+  } else {
+    // MONTHLY default (6 months)
+    for (let i = 5; i >= 0; i--) {
+      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      labels.push(`T${d.getMonth() + 1}/${String(d.getFullYear()).slice(-2)}`);
+
+      const bucket = safeOrders.filter((o) => {
+        const od = parseOrderDate(o);
+        return od && od.getFullYear() === d.getFullYear() && od.getMonth() === d.getMonth();
+      });
+
+      const rev = bucket.reduce((sum, o) => sum + Number(o.summary?.total || o.total || 0), 0);
+      const compRev = bucket
+        .filter((o) => (o.status || '').toUpperCase() === 'COMPLETED')
+        .reduce((sum, o) => sum + Number(o.summary?.total || o.total || 0), 0);
+
+      revenueSeries.push(Math.round((rev / 1000000) * 100) / 100);
+      completedRevenueSeries.push(Math.round((compRev / 1000000) * 100) / 100);
+      orderSeries.push(bucket.length);
+    }
+  }
+
+  const completedOrders = filteredOrders.filter((o) => (o.status || '').toUpperCase() === 'COMPLETED');
+  const currentEarning = completedOrders.reduce((sum, o) => sum + Number(o.summary?.total || o.total || 0), 0);
+  const currentSales = filteredOrders.length;
+  const voucherDiscount = filteredOrders.reduce((sum, o) => sum + Number(o.summary?.discount || o.discount || 0), 0);
+  const netRevenue = Math.max(0, currentEarning - voucherDiscount);
+  const avgOrderValue = currentSales > 0 ? Math.round(currentEarning / currentSales) : 0;
+  const successRate = currentSales > 0 ? Math.round((completedOrders.length / currentSales) * 1000) / 10 : 100.0;
+
+  const categoryQty = new Map();
+  const categoryRev = new Map();
+
+  filteredOrders.forEach((o) => {
+    const items = o.items || [];
+    items.forEach((it) => {
+      let cat = 'Trang Phục Khác';
+      if (it.productId && productMap.has(it.productId)) {
+        const p = productMap.get(it.productId);
+        if (p.group) cat = p.group;
+        else if (p.subCategoryName) cat = p.subCategoryName;
+      } else if (it.productName) {
+        const n = it.productName.toLowerCase();
+        if (n.includes('khoác') || n.includes('jacket') || n.includes('blazer') || n.includes('vest')) {
+          cat = 'Áo Khoác Nữ';
+        } else if (n.includes('sơ mi') || n.includes('polo') || n.includes('thun') || n.includes('áo')) {
+          cat = 'Áo Sơ Mi & Polo';
+        } else if (n.includes('quần') || n.includes('pant') || n.includes('short')) {
+          cat = 'Quần Âu & Jeans';
+        }
+      }
+
+      const q = Number(it.quantity || 1);
+      const price = Number(it.price || 0);
+      categoryQty.set(cat, (categoryQty.get(cat) || 0) + q);
+      categoryRev.set(cat, (categoryRev.get(cat) || 0) + q * price);
+    });
+  });
+
+  const totalQty = Array.from(categoryQty.values()).reduce((sum, v) => sum + v, 0);
+  const colors = ['#EC4899', '#8B5CF6', '#F59E0B', '#06B6D4', '#10B981'];
+  const dotClasses = ['bg-pink-500', 'bg-purple-500', 'bg-amber-500', 'bg-cyan-500', 'bg-emerald-500'];
+
+  const categoryBreakdown = [];
+  if (totalQty > 0) {
+    let cIdx = 0;
+    categoryQty.forEach((qty, name) => {
+      const pct = Math.round((qty / totalQty) * 1000) / 10;
+      categoryBreakdown.push({
+        name,
+        percent: pct,
+        quantity: qty,
+        revenue: categoryRev.get(name) || 0,
+        color: colors[cIdx % colors.length],
+        dotClass: dotClasses[cIdx % dotClasses.length],
+      });
+      cIdx++;
+    });
+  }
+  // Nếu không có sản phẩm nào bán ra, giữ categoryBreakdown rỗng, không tạo số liệu giả
+
+  return {
+    labels,
+    revenueSeries,
+    orderSeries,
+    completedRevenueSeries,
+    currentEarning,
+    currentSales,
+    prevSummary: `Đồng bộ thời gian thực (${completedOrders.length} đơn hoàn tất)`,
+    categoryBreakdown,
+    netRevenue,
+    voucherDiscount,
+    avgOrderValue,
+    successRate,
+  };
 }
 
 export default function AnalyticsTab({ onNavigateTab }) {
   const [activePeriod, setActivePeriod] = useState('MONTHLY');
+  const [chartType, setChartType] = useState('area'); // 'area' | 'bar' | 'line'
+  const [customStartDate, setCustomStartDate] = useState('');
+  const [customEndDate, setCustomEndDate] = useState('');
+  const [isCustomDateActive, setIsCustomDateActive] = useState(false);
+  const [hoveredIndex, setHoveredIndex] = useState(null);
+  const [serverAnalytics, setServerAnalytics] = useState(null);
+
   const [searchQuery, setSearchQuery] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
   const pageSize = 5;
@@ -90,7 +305,7 @@ export default function AnalyticsTab({ onNavigateTab }) {
   const [products, setProducts] = useState([]);
   const [customers, setCustomers] = useState([]);
 
-  const loadRealData = useCallback(async () => {
+  const loadRealData = useCallback(async (customFilter = null) => {
     setLoading(true);
     const authHeaders = getAdminAuthHeaders();
     if (!authHeaders) {
@@ -104,14 +319,25 @@ export default function AnalyticsTab({ onNavigateTab }) {
       ...authHeaders,
     };
 
+    const isCustom = customFilter !== null ? customFilter.isCustom : isCustomDateActive;
+    const startD = customFilter !== null ? customFilter.startDate : customStartDate;
+    const endD = customFilter !== null ? customFilter.endDate : customEndDate;
+    const p = customFilter !== null ? customFilter.period : activePeriod;
+
+    let analyticsUrl = `/admin/analytics/revenue?period=${encodeURIComponent(p)}&_t=${Date.now()}`;
+    if (isCustom && startD && endD) {
+      analyticsUrl = `/admin/analytics/revenue?period=CUSTOM&startDate=${encodeURIComponent(startD)}&endDate=${encodeURIComponent(endD)}&_t=${Date.now()}`;
+    }
+
     try {
-      const [statsRes, ordersRes, reviewsRes, productsRes, customersRes] = await Promise.allSettled(
+      const [statsRes, ordersRes, reviewsRes, productsRes, customersRes, analyticsRes] = await Promise.allSettled(
         [
           apiClient.get(`/admin/stats?_t=${Date.now()}`, { headers }),
           apiClient.get(`/admin/orders?_t=${Date.now()}`, { headers }),
           apiClient.get(`/admin/reviews?_t=${Date.now()}`, { headers }),
           apiClient.get(`/products?size=100&_t=${Date.now()}`),
           apiClient.get(`/admin/customers?_t=${Date.now()}`, { headers }),
+          apiClient.get(analyticsUrl, { headers }),
         ]
       );
 
@@ -124,122 +350,149 @@ export default function AnalyticsTab({ onNavigateTab }) {
         backendOrders = ordersRes.value.data.data || ordersRes.value.data || [];
       }
 
-      const localOrders = orderService.getAllOrders();
-      const orderMap = new Map();
-      if (Array.isArray(backendOrders)) {
-        backendOrders.forEach((o) => {
-          if (o && o.id) orderMap.set(o.id, o);
-        });
-      }
-      if (Array.isArray(localOrders)) {
-        localOrders.forEach((o) => {
-          if (o && o.id && !orderMap.has(o.id)) orderMap.set(o.id, o);
-        });
-      }
-      setOrders(Array.from(orderMap.values()));
+      setOrders(Array.isArray(backendOrders) ? backendOrders : []);
 
       if (reviewsRes.status === 'fulfilled' && reviewsRes.value?.data) {
         setReviews(reviewsRes.value.data.data || reviewsRes.value.data || []);
       }
 
+      let loadedProducts = [];
       if (productsRes.status === 'fulfilled' && productsRes.value?.data) {
         const pData = productsRes.value.data.data || productsRes.value.data;
-        setProducts(Array.isArray(pData) ? pData : pData?.content || []);
+        loadedProducts = Array.isArray(pData) ? pData : pData?.content || [];
+        setProducts(loadedProducts);
       }
 
       if (customersRes.status === 'fulfilled' && customersRes.value?.data) {
         setCustomers(customersRes.value.data.data || customersRes.value.data || []);
+      }
+
+      if (analyticsRes.status === 'fulfilled' && analyticsRes.value?.data) {
+        const aData = analyticsRes.value.data.data || analyticsRes.value.data;
+        if (aData && Array.isArray(aData.labels) && aData.labels.length > 0) {
+          setServerAnalytics(aData);
+        }
       }
     } catch (err) {
       console.error('[analyticsTab] Lỗi nạp dữ liệu:', err);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [activePeriod, isCustomDateActive, customStartDate, customEndDate]);
 
   useEffect(() => {
     loadRealData();
   }, [loadRealData]);
 
+  const handlePeriodChange = (period) => {
+    setActivePeriod(period);
+    setIsCustomDateActive(false);
+    setHoveredIndex(null);
+    loadRealData({ isCustom: false, period, startDate: '', endDate: '' });
+  };
+
+  const handleApplyCustomDate = (e) => {
+    e?.preventDefault();
+    if (!customStartDate || !customEndDate) {
+      showToast('Vui lòng chọn đầy đủ cả Ngày Bắt Đầu và Ngày Kết Thúc!', 'warning');
+      return;
+    }
+    if (new Date(customStartDate) > new Date(customEndDate)) {
+      showToast('Ngày bắt đầu không được lớn hơn ngày kết thúc!', 'warning');
+      return;
+    }
+    setIsCustomDateActive(true);
+    setHoveredIndex(null);
+    showToast(`Đang lọc số liệu từ ${customStartDate} đến ${customEndDate}...`, 'info');
+    loadRealData({ isCustom: true, period: 'CUSTOM', startDate: customStartDate, endDate: customEndDate });
+  };
+
+  const handleResetCustomDate = () => {
+    setCustomStartDate('');
+    setCustomEndDate('');
+    setIsCustomDateActive(false);
+    setHoveredIndex(null);
+    showToast('Đã đặt lại về chu kỳ định sẵn', 'info');
+    loadRealData({ isCustom: false, period: activePeriod, startDate: '', endDate: '' });
+  };
+
   const handleRefresh = async () => {
-    showToast('Đang làm mới dữ liệu thống kê từ SQLite...', 'info');
+    showToast('Đang làm mới dữ liệu thống kê...', 'info');
     await loadRealData();
     showToast('Đã đồng bộ số liệu mới nhất thành công!', 'success');
   };
 
-  const timeData = getTimeSeries(activePeriod);
+  // Tính toán kết hợp dữ liệu máy chủ hoặc fallback CSDL SQLite trực tiếp
+  const fallbackAnalytics = calculateSQLiteAnalytics(
+    orders,
+    products,
+    activePeriod,
+    isCustomDateActive,
+    customStartDate,
+    customEndDate
+  );
 
-  const totalOrdersCount = orders.length > 0 ? orders.length : rawStats?.totalOrders || 82;
+  const currentAnalytics = (serverAnalytics && serverAnalytics.labels && serverAnalytics.labels.length > 0)
+    ? serverAnalytics
+    : fallbackAnalytics;
+
+  const totalOrdersCount = orders.length > 0 ? orders.length : rawStats?.totalOrders || 0;
   const completedOrders = orders.filter((o) => (o.status || '').toUpperCase() === 'COMPLETED');
-  const computedRevenue = completedOrders.reduce((sum, o) => {
-    const val = Number(o.summary?.total || o.total || 0);
-    return sum + val;
-  }, 0);
+  const totalRevenue = currentAnalytics.currentEarning > 0
+    ? currentAnalytics.currentEarning
+    : completedOrders.reduce((sum, o) => sum + Number(o.summary?.total || o.total || 0), 0);
 
-  const totalRevenue = computedRevenue > 0 ? computedRevenue : rawStats?.totalRevenue || 142000000;
-  const totalCustomers = customers.length > 0 ? customers.length : rawStats?.totalCustomers || 142;
-  const totalProducts = products.length > 0 ? products.length : rawStats?.totalProducts || 28;
+  const totalCustomers = customers.length > 0 ? customers.length : (rawStats?.totalCustomers || 0);
+  const totalProducts = products.length > 0 ? products.length : (rawStats?.totalProducts || 0);
 
-  const totalVoucherDiscount =
-    orders.reduce((sum, o) => {
-      const disc = Number(o.summary?.discount || o.discount || 0);
-      return sum + disc;
-    }, 0) || 1689000;
+  const totalVoucherDiscount = currentAnalytics.voucherDiscount;
+  const netRevenue = currentAnalytics.netRevenue;
+  const avgOrderValue = currentAnalytics.avgOrderValue;
+  const successRate = currentAnalytics.successRate;
 
-  const netRevenue = Math.max(0, totalRevenue - totalVoucherDiscount);
-  const avgOrderValue = totalOrdersCount > 0 ? Math.round(totalRevenue / totalOrdersCount) : 820000;
-  const successRate =
-    totalOrdersCount > 0
-      ? Math.min(
-          100,
-          Math.max(
-            90,
-            Math.round(
-              ((completedOrders.length || totalOrdersCount * 0.95) / totalOrdersCount) * 1000
-            ) / 10
-          )
-        )
-      : 98.6;
-
-  // SVG Spline metrics
+  // SVG metrics
   const svgWidth = 620;
-  const svgHeight = 220;
+  const svgHeight = 230;
   const paddingX = 40;
   const paddingY = 30;
   const graphWidth = svgWidth - paddingX * 2;
   const graphHeight = svgHeight - paddingY * 2;
+  const baselineY = svgHeight - paddingY + 12;
 
-  const maxVal1 = Math.max(...timeData.series1, 10);
-  const minVal1 = Math.min(...timeData.series1) * 0.6;
-  const range1 = maxVal1 - minVal1 || 1;
+  const revSeries = currentAnalytics.revenueSeries || [];
+  const ordSeries = currentAnalytics.orderSeries || [];
+  const labels = currentAnalytics.labels || [];
 
-  const points1 = timeData.series1.map((val, idx) => {
-    const x = paddingX + (idx / (timeData.series1.length - 1)) * graphWidth;
-    const y = paddingY + graphHeight - ((val - minVal1) / range1) * graphHeight;
-    return { x, y, val, label: timeData.labels[idx] };
+  const maxVal1 = Math.max(...revSeries, 1);
+  const range1 = maxVal1 || 1;
+
+  const points1 = revSeries.map((val, idx) => {
+    const x = paddingX + (idx / Math.max(1, revSeries.length - 1)) * graphWidth;
+    const y = baselineY - (val / range1) * graphHeight;
+    return { x, y, val, label: labels[idx] || '' };
   });
 
-  const maxVal2 = Math.max(...timeData.series2, 10);
-  const minVal2 = Math.min(...timeData.series2) * 0.5;
-  const range2 = maxVal2 - minVal2 || 1;
+  const maxVal2 = Math.max(...ordSeries, 1);
+  const range2 = maxVal2 || 1;
 
-  const points2 = timeData.series2.map((val, idx) => {
-    const x = paddingX + (idx / (timeData.series2.length - 1)) * graphWidth;
-    const y = paddingY + graphHeight - ((val - minVal2) / range2) * graphHeight;
-    return { x, y, val, label: timeData.labels[idx] };
+  const points2 = ordSeries.map((val, idx) => {
+    const x = paddingX + (idx / Math.max(1, ordSeries.length - 1)) * graphWidth;
+    const y = baselineY - (val / range2) * graphHeight;
+    return { x, y, val, label: labels[idx] || '' };
   });
 
   const spline1 = createSplinePath(points1);
-  const area1 = createAreaPath(points1, svgHeight - paddingY + 15);
+  const area1 = createAreaPath(points1, baselineY);
   const spline2 = createSplinePath(points2);
-  const area2 = createAreaPath(points2, svgHeight - paddingY + 15);
+  const area2 = createAreaPath(points2, baselineY);
 
-  // Donut chart
-  const categoryData = [
-    { name: 'Áo Khoác & Giữ Nhiệt', percent: 55, color: '#EC4899', dotClass: 'bg-pink-500' },
-    { name: 'Áo Sơ Mi & Polo', percent: 33, color: '#8B5CF6', dotClass: 'bg-purple-500' },
-    { name: 'Quần Âu & Phụ Kiện', percent: 12, color: '#F59E0B', dotClass: 'bg-amber-500' },
-  ];
+  const linePath1 = createLinePath(points1);
+  const linePath2 = createLinePath(points2);
+
+  // Donut chart categories
+  const categoryData = (currentAnalytics.categoryBreakdown && currentAnalytics.categoryBreakdown.length > 0)
+    ? currentAnalytics.categoryBreakdown
+    : [];
 
   const radius = 64;
   const circumference = 2 * Math.PI * radius;
@@ -293,48 +546,7 @@ export default function AnalyticsTab({ onNavigateTab }) {
             createdAt: o.createdAt || Date.now(),
           };
         })
-      : [
-          {
-            id: '12386',
-            customerName: 'Charly Duan',
-            from: 'Hà Nội',
-            total: 799000,
-            statusLabel: 'Hoàn Tất',
-            badgeStyle: 'bg-pink-500/15 text-pink-600 border border-pink-300/60',
-          },
-          {
-            id: '12385',
-            customerName: 'Marko Nguyễn',
-            from: 'Đà Nẵng',
-            total: 2642000,
-            statusLabel: 'Đã Xác Nhận',
-            badgeStyle: 'bg-purple-500/15 text-purple-600 border border-purple-300/60',
-          },
-          {
-            id: '12384',
-            customerName: 'Deniyel Orak',
-            from: 'TP. Hồ Chí Minh',
-            total: 901000,
-            statusLabel: 'Chờ Duyệt',
-            badgeStyle: 'bg-sky-500/10 text-sky-600 border border-sky-300/40',
-          },
-          {
-            id: '12383',
-            customerName: 'Beligiri Bastone',
-            from: 'Hải Phòng',
-            total: 369000,
-            statusLabel: 'Đang Giao',
-            badgeStyle: 'bg-amber-500/15 text-amber-700 border border-amber-300/60',
-          },
-          {
-            id: '12382',
-            customerName: 'Santi Onuska',
-            from: 'Cần Thơ',
-            total: 1240000,
-            statusLabel: 'Hoàn Tất',
-            badgeStyle: 'bg-emerald-500/15 text-emerald-700 border border-emerald-300/60',
-          },
-        ];
+      : [];
 
   const q = searchQuery.toLowerCase().trim();
   const filteredOrders = normalizedOrders.filter((o) => {
@@ -352,9 +564,13 @@ export default function AnalyticsTab({ onNavigateTab }) {
   const startIndex = (safePage - 1) * pageSize;
   const pageOrders = filteredOrders.slice(startIndex, startIndex + pageSize);
 
-  const recentActivities = [
-    {
-      time: '12 phút trước',
+  // Hoạt động gần đây sinh hoàn toàn từ CSDL SQLite thực tế
+  const recentActivities = [];
+
+  if (normalizedOrders.length > 0) {
+    const latestOrder = normalizedOrders[0];
+    recentActivities.push({
+      time: 'Mới nhất',
       iconBg: 'bg-pink-500',
       iconSvg: (
         <svg
@@ -372,31 +588,39 @@ export default function AnalyticsTab({ onNavigateTab }) {
         </svg>
       ),
       title: 'Đơn hàng mới tạo',
-      desc: `${normalizedOrders[0]?.customerName || 'Hà Quang Thịnh'} vừa đặt đơn #${normalizedOrders[0]?.id || 'H2T-246188'}`,
-    },
-    {
-      time: '45 phút trước',
-      iconBg: 'bg-purple-600',
-      iconSvg: (
-        <svg
-          className="w-3.5 h-3.5 text-white"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          viewBox="0 0 24 24"
-        >
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"
-          />
-        </svg>
-      ),
-      title: 'Ưu đãi Voucher áp dụng',
-      desc: 'Voucher THANHVIENMOI (-20%) đã được áp dụng thành công',
-    },
-    {
-      time: '2 giờ trước',
+      desc: `${latestOrder.customerName} vừa đặt đơn #${latestOrder.id} (${formatVND(latestOrder.total)})`,
+    });
+
+    if (normalizedOrders.length > 1) {
+      const secondOrder = normalizedOrders[1];
+      recentActivities.push({
+        time: 'Gần đây',
+        iconBg: 'bg-purple-600',
+        iconSvg: (
+          <svg
+            className="w-3.5 h-3.5 text-white"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            viewBox="0 0 24 24"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
+            />
+          </svg>
+        ),
+        title: `Đơn #${secondOrder.id} - ${secondOrder.statusLabel}`,
+        desc: `Khách hàng ${secondOrder.customerName} (${secondOrder.from}) - ${formatVND(secondOrder.total)}`,
+      });
+    }
+  }
+
+  if (reviews.length > 0) {
+    const latestRev = reviews[0];
+    recentActivities.push({
+      time: 'Đánh giá',
       iconBg: 'bg-sky-500',
       iconSvg: (
         <svg
@@ -413,13 +637,16 @@ export default function AnalyticsTab({ onNavigateTab }) {
           />
         </svg>
       ),
-      title: 'Đánh giá 5 sao thực tế',
-      desc: reviews[0]?.comment
-        ? `"${reviews[0].customerName}: ${reviews[0].comment.substring(0, 48)}..."`
-        : 'Khách hàng Hoàng Minh Quân đánh giá Áo Khoác Blouson',
-    },
-    {
-      time: '5 giờ trước',
+      title: 'Đánh giá thực tế',
+      desc: latestRev.comment
+        ? `"${latestRev.customerName || 'Khách hàng'}: ${latestRev.comment.substring(0, 48)}..."`
+        : `Đánh giá từ ${latestRev.customerName || 'Khách hàng'}`,
+    });
+  }
+
+  if (totalProducts > 0) {
+    recentActivities.push({
+      time: 'Kho hàng',
       iconBg: 'bg-amber-500',
       iconSvg: (
         <svg
@@ -436,11 +663,16 @@ export default function AnalyticsTab({ onNavigateTab }) {
           />
         </svg>
       ),
-      title: 'Cập nhật kho sản phẩm',
-      desc: `Kho LifeWear hiện có ${totalProducts} sản phẩm đang sẵn hàng`,
-    },
-    {
-      time: '1 ngày trước',
+      title: 'Kho sản phẩm thời gian thực',
+      desc: `Kho LifeWear hiện có ${totalProducts} sản phẩm sẵn sàng phục vụ`,
+    });
+  }
+
+  if (customers.length > 0) {
+    const latestCust = customers[0];
+    const cName = latestCust.fullName || latestCust.name || latestCust.phone || 'Khách hàng';
+    recentActivities.push({
+      time: 'Khách hàng',
       iconBg: 'bg-emerald-500',
       iconSvg: (
         <svg
@@ -457,15 +689,15 @@ export default function AnalyticsTab({ onNavigateTab }) {
           />
         </svg>
       ),
-      title: 'Thành viên mới gia nhập',
-      desc: 'Khách hàng Nguyễn Bá Tuân kích hoạt tài khoản thành công',
-    },
-  ];
+      title: 'Thành viên hệ thống',
+      desc: `Khách hàng ${cName} (${customers.length} tài khoản trong hệ thống)`,
+    });
+  }
 
   return (
-    <div className="space-y-6 w-full max-w-7xl mx-auto pb-12 font-sans select-none animate-fadeIn">
+    <div className="space-y-6 w-full max-w-7xl mx-auto pb-12 font-sans animate-fadeIn">
       {/* HEADER TOOLBAR */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-5 rounded-3xl border border-stone-200/80 shadow-xs">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-white p-5 rounded-3xl border border-stone-200/80 shadow-xs">
         <div>
           <div className="flex items-center gap-2 mb-0.5">
             <h2 className="text-lg font-bold text-stone-900 tracking-tight">
@@ -473,53 +705,160 @@ export default function AnalyticsTab({ onNavigateTab }) {
             </h2>
             <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-              Hệ Thống Online
+              Hệ Thống Trực Tuyến
             </span>
           </div>
           <p className="text-xs text-stone-500 font-normal">
-            Hệ Thống Bán Lẻ LifeWear 2026 • Dữ liệu đồng bộ trực tiếp từ SQLite
+            Hệ Thống Bán Lẻ LifeWear 2026 • Dữ liệu đơn hàng & doanh thu đồng bộ trực tiếp thời gian thực
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        {/* BỘ LỌC NGÀY THÁNG NĂM TÙY CHỌN */}
+        <form
+          onSubmit={handleApplyCustomDate}
+          className="flex flex-wrap items-center gap-2 bg-stone-50 p-2 rounded-2xl border border-stone-200/80 text-xs"
+        >
+          <span className="font-semibold text-stone-700 text-xs flex items-center gap-1.5 pl-1">
+            <svg className="w-3.5 h-3.5 text-pink-500" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+            </svg>
+            <span>Khoảng ngày:</span>
+          </span>
+          <div className="flex items-center gap-1">
+            <span className="text-stone-400 text-[11px]">Từ:</span>
+            <input
+              type="date"
+              id="custom-start-date"
+              value={customStartDate}
+              onChange={(e) => setCustomStartDate(e.target.value)}
+              className="px-2.5 py-1 bg-white border border-stone-200 rounded-xl text-stone-800 text-xs font-semibold focus:outline-none focus:border-pink-500 shadow-2xs"
+            />
+          </div>
+          <div className="flex items-center gap-1">
+            <span className="text-stone-400 text-[11px]">Đến:</span>
+            <input
+              type="date"
+              id="custom-end-date"
+              value={customEndDate}
+              onChange={(e) => setCustomEndDate(e.target.value)}
+              className="px-2.5 py-1 bg-white border border-stone-200 rounded-xl text-stone-800 text-xs font-semibold focus:outline-none focus:border-pink-500 shadow-2xs"
+            />
+          </div>
+          <button
+            type="submit"
+            id="btn-apply-custom-date"
+            className="px-3.5 py-1.5 bg-gradient-to-r from-pink-500 to-rose-500 hover:from-pink-600 hover:to-rose-600 text-white rounded-xl text-xs font-bold shadow-2xs transition cursor-pointer active:scale-95 flex items-center gap-1.5"
+            title="Lọc doanh thu theo khoảng ngày đã chọn"
+          >
+            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+            </svg>
+            <span>Lọc Ngày</span>
+          </button>
+          {isCustomDateActive && (
+            <button
+              type="button"
+              id="btn-reset-custom-date"
+              onClick={handleResetCustomDate}
+              className="px-3 py-1.5 bg-stone-200 hover:bg-stone-300 text-stone-700 rounded-xl text-xs font-semibold transition cursor-pointer"
+              title="Hủy lọc ngày tùy chỉnh, quay lại chu kỳ định sẵn"
+            >
+              ✕ Đặt lại
+            </button>
+          )}
           <button
             type="button"
             id="btn-refresh-analytics"
             onClick={handleRefresh}
-            className="px-4 py-2 rounded-2xl bg-stone-100 hover:bg-stone-200/80 text-stone-700 text-xs font-semibold flex items-center gap-2 transition cursor-pointer active:scale-95 shadow-2xs"
-            title="Cập nhật lại toàn bộ số liệu thời gian thực từ máy chủ"
+            className="px-3 py-1.5 rounded-xl bg-white hover:bg-stone-100 text-stone-700 text-xs font-semibold flex items-center gap-1.5 border border-stone-200 transition cursor-pointer active:scale-95 shadow-2xs ml-auto sm:ml-0"
+            title="Làm mới dữ liệu hệ thống"
           >
-            <svg
-              className="w-3.5 h-3.5 text-stone-600"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99"
-              />
+            <svg className="w-3.5 h-3.5 text-stone-600" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />
             </svg>
-            <span>Làm Mới CSDL</span>
+            <span>Làm Mới</span>
           </button>
-        </div>
+        </form>
       </div>
 
-      {/* HÀNG 1: SPLINE CHART & DONUT */}
+      {/* HÀNG 1: BIỂU ĐỒ DOANH THU & CƠ CẤU BÁN HÀNG */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Spline Area Chart (8 cols) */}
+        {/* Biểu đồ chính (8 cols) với Chuyển Đổi Dạng Biểu Đồ */}
         <div className="lg:col-span-8 bg-white p-6 sm:p-7 rounded-3xl border border-stone-200/80 shadow-xs flex flex-col justify-between">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
             <div>
-              <span className="text-xs font-semibold text-stone-400 block tracking-wide">
-                Dashboard
-              </span>
-              <h3 className="text-base font-bold text-stone-800">Overview of Latest Month</h3>
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-semibold text-stone-400 block tracking-wide">
+                  Dashboard
+                </span>
+                {isCustomDateActive && (
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-pink-50 text-pink-600 border border-pink-200">
+                    Khoảng: {customStartDate} → {customEndDate}
+                  </span>
+                )}
+              </div>
+              <h3 className="text-base font-bold text-stone-800">
+                {isCustomDateActive ? 'Báo Cáo Doanh Thu Theo Ngày Chọn' : `Báo Cáo Doanh Thu (${activePeriod})`}
+              </h3>
             </div>
 
-            <div className="flex flex-wrap items-center gap-4 sm:gap-6">
+            <div className="flex flex-wrap items-center gap-3 sm:gap-4">
+              {/* Nút Chuyển Đổi Dạng Biểu Đồ */}
+              <div
+                className="flex items-center gap-1 bg-stone-100 p-1 rounded-2xl border border-stone-200/70"
+                id="chart-type-selector"
+              >
+                <button
+                  type="button"
+                  id="chart-type-area"
+                  onClick={() => setChartType('area')}
+                  className={`px-3 py-1.5 text-xs font-bold rounded-xl flex items-center gap-1.5 transition-all cursor-pointer ${
+                    chartType === 'area'
+                      ? 'bg-white text-pink-600 shadow-2xs border border-pink-200'
+                      : 'text-stone-600 hover:text-stone-900'
+                  }`}
+                  title="Biểu đồ Sóng Miền (Area Chart)"
+                >
+                  <svg className="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 20 20">
+                    <path d="M2 11a1 1 0 011-1h2a1 1 0 011 1v5a1 1 0 01-1 1H3a1 1 0 01-1-1v-5zm6-4a1 1 0 011-1h2a1 1 0 011 1v9a1 1 0 01-1 1H9a1 1 0 01-1-1V7zm6-3a1 1 0 011-1h2a1 1 0 011 1v12a1 1 0 01-1 1h-2a1 1 0 01-1-1V4z" />
+                  </svg>
+                  <span>Sóng Miền</span>
+                </button>
+                <button
+                  type="button"
+                  id="chart-type-bar"
+                  onClick={() => setChartType('bar')}
+                  className={`px-3 py-1.5 text-xs font-bold rounded-xl flex items-center gap-1.5 transition-all cursor-pointer ${
+                    chartType === 'bar'
+                      ? 'bg-white text-pink-600 shadow-2xs border border-pink-200'
+                      : 'text-stone-600 hover:text-stone-900'
+                  }`}
+                  title="Biểu đồ Cột Đôi (Dual Column Bar Chart)"
+                >
+                  <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+                  </svg>
+                  <span>Cột Đôi</span>
+                </button>
+                <button
+                  type="button"
+                  id="chart-type-line"
+                  onClick={() => setChartType('line')}
+                  className={`px-3 py-1.5 text-xs font-bold rounded-xl flex items-center gap-1.5 transition-all cursor-pointer ${
+                    chartType === 'line'
+                      ? 'bg-white text-pink-600 shadow-2xs border border-pink-200'
+                      : 'text-stone-600 hover:text-stone-900'
+                  }`}
+                  title="Biểu đồ Đường Tọa Độ (Coordinate Line Chart)"
+                >
+                  <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
+                  </svg>
+                  <span>Đường Kẻ</span>
+                </button>
+              </div>
+
+              {/* Chu kỳ định sẵn */}
               <div
                 className="flex items-center gap-1 bg-stone-50 p-1 rounded-xl border border-stone-200/60"
                 id="analytics-timeframe-tabs"
@@ -528,20 +867,25 @@ export default function AnalyticsTab({ onNavigateTab }) {
                   <button
                     key={period}
                     type="button"
-                    onClick={() => setActivePeriod(period)}
-                    className={`timeframe-tab-btn px-3 py-1 text-[11px] font-bold rounded-lg transition-all cursor-pointer ${activePeriod === period ? 'bg-white text-pink-600 shadow-2xs border-b-2 border-pink-500' : 'text-stone-500 hover:text-stone-800'}`}
+                    onClick={() => handlePeriodChange(period)}
+                    className={`timeframe-tab-btn px-3 py-1 text-[11px] font-bold rounded-lg transition-all cursor-pointer ${
+                      !isCustomDateActive && activePeriod === period
+                        ? 'bg-white text-pink-600 shadow-2xs border-b-2 border-pink-500'
+                        : 'text-stone-500 hover:text-stone-800'
+                    }`}
                   >
                     {period}
                   </button>
                 ))}
               </div>
 
+              {/* Chú thích chuỗi số liệu */}
               <div className="flex items-center gap-3 text-xs">
-                <span className="inline-flex items-center gap-1.5 font-medium text-stone-600">
-                  <span className="w-2 h-2 rounded-full bg-cyan-400"></span> Online
+                <span className="inline-flex items-center gap-1.5 font-medium text-stone-700">
+                  <span className="w-2.5 h-2.5 rounded-full bg-purple-500"></span> Doanh Thu
                 </span>
-                <span className="inline-flex items-center gap-1.5 font-medium text-stone-600">
-                  <span className="w-2 h-2 rounded-full bg-amber-400"></span> Store
+                <span className="inline-flex items-center gap-1.5 font-medium text-stone-700">
+                  <span className="w-2.5 h-2.5 rounded-full bg-amber-500"></span> Đơn Hàng
                 </span>
               </div>
             </div>
@@ -551,32 +895,45 @@ export default function AnalyticsTab({ onNavigateTab }) {
             <div className="md:col-span-4 space-y-4">
               <div>
                 <div className="text-2xl sm:text-3xl font-black text-stone-900 font-mono tracking-tight">
-                  {formatVND(timeData.currentEarning)}
+                  {formatVND(currentAnalytics.currentEarning)}
                 </div>
                 <span className="text-[11px] font-medium text-stone-400 block mt-0.5">
-                  Current Month Earnings
+                  {isCustomDateActive ? 'Doanh Thu Khoảng Ngày Chọn' : 'Doanh Thu Chu Kỳ Hiện Tại'}
                 </span>
               </div>
 
               <div>
                 <div className="text-2xl sm:text-3xl font-black text-stone-900 font-mono">
-                  {timeData.currentSales}
+                  {currentAnalytics.currentSales} <span className="text-sm font-semibold text-stone-500">đơn</span>
                 </div>
                 <span className="text-[11px] font-medium text-stone-400 block mt-0.5">
-                  Current Month Sales
+                  Tổng Đơn Hàng Trong Chu Kỳ
                 </span>
               </div>
 
               <button
                 type="button"
-                onClick={() => showToast(`Tổng kết chu kỳ: ${timeData.prevSummary}`, 'success')}
+                onClick={() => showToast(`Tổng kết chu kỳ: ${currentAnalytics.prevSummary}`, 'success')}
                 className="px-4 py-2 rounded-xl bg-gradient-to-r from-pink-500 to-rose-500 hover:from-pink-600 hover:to-rose-600 text-white text-xs font-semibold shadow-xs transition-all cursor-pointer active:scale-95"
               >
-                Last Month Summary
+                Chi Tiết Tổng Kết
               </button>
             </div>
 
-            <div className="md:col-span-8 relative w-full h-[220px] flex items-center justify-center">
+            <div className="md:col-span-8 relative w-full h-[230px] flex items-center justify-center">
+              {/* Tooltip nổi khi rê chuột qua điểm dữ liệu */}
+              {hoveredIndex !== null && labels[hoveredIndex] && (
+                <div className="absolute top-2 right-4 bg-stone-900/90 backdrop-blur-md text-white px-3 py-1.5 rounded-xl text-[11px] shadow-lg flex items-center gap-3 animate-fadeIn pointer-events-none z-20 border border-stone-700/50">
+                  <span className="font-bold text-pink-400">{labels[hoveredIndex]}</span>
+                  <span className="text-stone-300">
+                    Doanh thu: <strong className="text-white">{formatVND(revSeries[hoveredIndex] * 1000000)}</strong>
+                  </span>
+                  <span className="text-stone-300">
+                    Đơn hàng: <strong className="text-amber-400">{ordSeries[hoveredIndex]} đơn</strong>
+                  </span>
+                </div>
+              )}
+
               <svg
                 viewBox={`0 0 ${svgWidth} ${svgHeight}`}
                 className="w-full h-full overflow-visible"
@@ -595,6 +952,16 @@ export default function AnalyticsTab({ onNavigateTab }) {
                     <stop offset="100%" stopColor="#EF4444" stopOpacity="0.0" />
                   </linearGradient>
 
+                  <linearGradient id="bar-grad-revenue" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#A855F7" />
+                    <stop offset="100%" stopColor="#EC4899" />
+                  </linearGradient>
+
+                  <linearGradient id="bar-grad-orders" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#F59E0B" />
+                    <stop offset="100%" stopColor="#EF4444" />
+                  </linearGradient>
+
                   <filter id="spline-shadow" x="-10%" y="-10%" width="120%" height="120%">
                     <feDropShadow
                       dx="0"
@@ -606,78 +973,237 @@ export default function AnalyticsTab({ onNavigateTab }) {
                   </filter>
                 </defs>
 
-                <line
-                  x1={paddingX}
-                  y1={svgHeight - paddingY + 15}
-                  x2={svgWidth - paddingX}
-                  y2={svgHeight - paddingY + 15}
-                  stroke="#F3F4F6"
-                  strokeWidth="1.5"
-                />
+                {/* Đường lưới tọa độ y-axis */}
+                {[0, 0.33, 0.66, 1].map((ratio, gIdx) => {
+                  const gy = baselineY - ratio * graphHeight;
+                  return (
+                    <line
+                      key={gIdx}
+                      x1={paddingX}
+                      y1={gy}
+                      x2={svgWidth - paddingX}
+                      y2={gy}
+                      stroke="#F3F4F6"
+                      strokeWidth={ratio === 0 ? '1.5' : '1'}
+                      strokeDasharray={ratio === 0 ? 'none' : '3 3'}
+                    />
+                  );
+                })}
 
-                <path d={area2} fill="url(#glow-grad-2)" />
-                <path
-                  d={spline2}
-                  fill="none"
-                  stroke="#F59E0B"
-                  strokeWidth="3"
-                  strokeLinecap="round"
-                />
-
-                <path d={area1} fill="url(#glow-grad-1)" />
-                <path
-                  d={spline1}
-                  fill="none"
-                  stroke="#8B5CF6"
-                  strokeWidth="3"
-                  strokeLinecap="round"
-                  filter="url(#spline-shadow)"
-                />
-
-                {points1.map((p, idx) => (
-                  <g key={idx} className="cursor-pointer group">
-                    <circle
-                      cx={p.x.toFixed(1)}
-                      cy={p.y.toFixed(1)}
-                      r="4.5"
-                      fill="#8B5CF6"
-                      stroke="#FFFFFF"
+                {/* DẠNG 1: BIỂU ĐỒ SÓNG MIỀN (AREA) */}
+                {chartType === 'area' && (
+                  <>
+                    <path d={area2} fill="url(#glow-grad-2)" />
+                    <path
+                      d={spline2}
+                      fill="none"
+                      stroke="#F59E0B"
                       strokeWidth="2.5"
-                      className="transition duration-150 group-hover:r-6"
+                      strokeLinecap="round"
                     />
-                    <title>{`${p.label}: ${formatVND(p.val * 1000000)}`}</title>
-                  </g>
-                ))}
 
-                {points2.map((p, idx) => (
-                  <g key={idx} className="cursor-pointer group">
-                    <circle
-                      cx={p.x.toFixed(1)}
-                      cy={p.y.toFixed(1)}
-                      r="3.5"
-                      fill="#F59E0B"
-                      stroke="#FFFFFF"
-                      strokeWidth="2"
-                      className="transition duration-150 group-hover:r-5"
+                    <path d={area1} fill="url(#glow-grad-1)" />
+                    <path
+                      d={spline1}
+                      fill="none"
+                      stroke="#8B5CF6"
+                      strokeWidth="3"
+                      strokeLinecap="round"
+                      filter="url(#spline-shadow)"
                     />
-                    <title>{`${p.label}: ${p.val} đơn hàng`}</title>
-                  </g>
-                ))}
 
-                {points1.map((p, idx) => (
-                  <text
-                    key={idx}
-                    x={p.x.toFixed(1)}
-                    y={svgHeight - 2}
-                    fontSize="11"
-                    fontWeight="600"
-                    fill="#9CA3AF"
-                    textAnchor="middle"
-                    fontFamily="sans-serif"
-                  >
-                    {p.label}
-                  </text>
-                ))}
+                    {points1.map((p, idx) => (
+                      <g
+                        key={`area-p1-${idx}`}
+                        className="cursor-pointer group"
+                        onMouseEnter={() => setHoveredIndex(idx)}
+                        onMouseLeave={() => setHoveredIndex(null)}
+                      >
+                        <circle
+                          cx={p.x.toFixed(1)}
+                          cy={p.y.toFixed(1)}
+                          r={hoveredIndex === idx ? '6.5' : '4.5'}
+                          fill="#8B5CF6"
+                          stroke="#FFFFFF"
+                          strokeWidth="2.5"
+                          className="transition-all duration-150"
+                        />
+                        <title>{`${p.label} • Doanh thu: ${formatVND(p.val * 1000000)} | Đơn hàng: ${ordSeries[idx] || 0} đơn`}</title>
+                      </g>
+                    ))}
+
+                    {points2.map((p, idx) => (
+                      <g
+                        key={`area-p2-${idx}`}
+                        className="cursor-pointer group"
+                        onMouseEnter={() => setHoveredIndex(idx)}
+                        onMouseLeave={() => setHoveredIndex(null)}
+                      >
+                        <circle
+                          cx={p.x.toFixed(1)}
+                          cy={p.y.toFixed(1)}
+                          r={hoveredIndex === idx ? '5.5' : '3.5'}
+                          fill="#F59E0B"
+                          stroke="#FFFFFF"
+                          strokeWidth="2"
+                          className="transition-all duration-150"
+                        />
+                        <title>{`${p.label} • ${p.val} đơn hàng`}</title>
+                      </g>
+                    ))}
+                  </>
+                )}
+
+                {/* DẠNG 2: BIỂU ĐỒ CỘT ĐÔI (DUAL COLUMN BAR) */}
+                {chartType === 'bar' && (
+                  <>
+                    {labels.map((lbl, idx) => {
+                      const slotW = graphWidth / Math.max(1, labels.length);
+                      const cx = paddingX + (idx + 0.5) * slotW;
+                      const bW = Math.min(18, Math.max(7, (slotW - 12) / 2));
+
+                      const h1 = Math.max(3, (revSeries[idx] / range1) * graphHeight);
+                      const y1 = baselineY - h1;
+                      const x1 = cx - bW - 1.5;
+
+                      const h2 = Math.max(3, (ordSeries[idx] / range2) * graphHeight);
+                      const y2 = baselineY - h2;
+                      const x2 = cx + 1.5;
+
+                      const isHovered = hoveredIndex === idx;
+
+                      return (
+                        <g
+                          key={`bar-group-${idx}`}
+                          className="cursor-pointer"
+                          onMouseEnter={() => setHoveredIndex(idx)}
+                          onMouseLeave={() => setHoveredIndex(null)}
+                        >
+                          {isHovered && (
+                            <rect
+                              x={cx - slotW / 2 + 2}
+                              y={paddingY}
+                              width={slotW - 4}
+                              height={graphHeight}
+                              fill="#F3F4F6"
+                              opacity="0.4"
+                              rx="8"
+                            />
+                          )}
+                          <rect
+                            x={x1}
+                            y={y1}
+                            width={bW}
+                            height={h1}
+                            rx="3"
+                            fill="url(#bar-grad-revenue)"
+                            className="transition-all duration-200"
+                            opacity={isHovered ? 1 : 0.9}
+                          />
+                          <rect
+                            x={x2}
+                            y={y2}
+                            width={bW}
+                            height={h2}
+                            rx="3"
+                            fill="url(#bar-grad-orders)"
+                            className="transition-all duration-200"
+                            opacity={isHovered ? 1 : 0.9}
+                          />
+                          <title>{`${lbl} • Doanh thu: ${formatVND(revSeries[idx] * 1000000)} | Đơn hàng: ${ordSeries[idx]} đơn`}</title>
+                        </g>
+                      );
+                    })}
+                  </>
+                )}
+
+                {/* DẠNG 3: BIỂU ĐỒ ĐƯỜNG KẺ TỌA ĐỘ (LINE) */}
+                {chartType === 'line' && (
+                  <>
+                    <path
+                      d={linePath2}
+                      fill="none"
+                      stroke="#F59E0B"
+                      strokeWidth="2.5"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                    <path
+                      d={linePath1}
+                      fill="none"
+                      stroke="#8B5CF6"
+                      strokeWidth="3"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      filter="url(#spline-shadow)"
+                    />
+
+                    {points1.map((p, idx) => (
+                      <g
+                        key={`line-p1-${idx}`}
+                        className="cursor-pointer"
+                        onMouseEnter={() => setHoveredIndex(idx)}
+                        onMouseLeave={() => setHoveredIndex(null)}
+                      >
+                        <circle
+                          cx={p.x.toFixed(1)}
+                          cy={p.y.toFixed(1)}
+                          r={hoveredIndex === idx ? '7' : '5'}
+                          fill="#8B5CF6"
+                          stroke="#FFFFFF"
+                          strokeWidth="3"
+                          className="transition-all duration-150"
+                        />
+                        <title>{`${p.label} • Doanh thu: ${formatVND(p.val * 1000000)}`}</title>
+                      </g>
+                    ))}
+
+                    {points2.map((p, idx) => (
+                      <g
+                        key={`line-p2-${idx}`}
+                        className="cursor-pointer"
+                        onMouseEnter={() => setHoveredIndex(idx)}
+                        onMouseLeave={() => setHoveredIndex(null)}
+                      >
+                        <circle
+                          cx={p.x.toFixed(1)}
+                          cy={p.y.toFixed(1)}
+                          r={hoveredIndex === idx ? '6' : '4'}
+                          fill="#F59E0B"
+                          stroke="#FFFFFF"
+                          strokeWidth="2.5"
+                          className="transition-all duration-150"
+                        />
+                        <title>{`${p.label} • ${p.val} đơn hàng`}</title>
+                      </g>
+                    ))}
+                  </>
+                )}
+
+                {/* Nhãn trục X */}
+                {labels.map((lbl, idx) => {
+                  let lx;
+                  if (chartType === 'bar') {
+                    const slotW = graphWidth / Math.max(1, labels.length);
+                    lx = paddingX + (idx + 0.5) * slotW;
+                  } else {
+                    lx = paddingX + (idx / Math.max(1, labels.length - 1)) * graphWidth;
+                  }
+                  return (
+                    <text
+                      key={`lbl-${idx}`}
+                      x={lx.toFixed(1)}
+                      y={svgHeight - 2}
+                      fontSize="11"
+                      fontWeight="600"
+                      fill={hoveredIndex === idx ? '#EC4899' : '#9CA3AF'}
+                      textAnchor="middle"
+                      fontFamily="sans-serif"
+                    >
+                      {lbl}
+                    </text>
+                  );
+                })}
               </svg>
             </div>
           </div>
@@ -768,11 +1294,11 @@ export default function AnalyticsTab({ onNavigateTab }) {
           </div>
         </div>
 
-        {/* Donut Chart (4 cols) */}
+        {/* Donut Chart (4 cols) Thống kê Cơ cấu bán hàng từ SQLite */}
         <div className="lg:col-span-4 bg-white p-6 sm:p-7 rounded-3xl border border-stone-200/80 shadow-xs flex flex-col justify-between">
           <div>
             <span className="text-xs font-semibold text-stone-400 block tracking-wide">
-              Traffic
+              Traffic & Categories
             </span>
             <h3 className="text-base font-bold text-stone-800 mb-4">Cơ Cấu Bán Hàng</h3>
           </div>
@@ -790,7 +1316,7 @@ export default function AnalyticsTab({ onNavigateTab }) {
 
               {donutSegments.map((seg, idx) => (
                 <circle
-                  key={idx}
+                  key={`donut-seg-${idx}`}
                   cx="90"
                   cy="90"
                   r={radius}
@@ -802,7 +1328,7 @@ export default function AnalyticsTab({ onNavigateTab }) {
                   strokeLinecap="round"
                   className="transition-all duration-500 hover:opacity-90 cursor-pointer"
                 >
-                  <title>{`${seg.name}: ${seg.percent}%`}</title>
+                  <title>{`${seg.name}: ${seg.percent}% (${seg.quantity || 0} sản phẩm)`}</title>
                 </circle>
               ))}
             </svg>
@@ -811,22 +1337,30 @@ export default function AnalyticsTab({ onNavigateTab }) {
               <span className="text-xs font-semibold text-stone-400 uppercase tracking-widest text-[9px]">
                 Tổng Thể
               </span>
-              <span className="text-xl font-black text-stone-900 font-mono">100%</span>
+              <span className="text-xl font-black text-stone-900 font-mono">
+                {categoryData.length > 0 ? '100%' : '0%'}
+              </span>
             </div>
           </div>
 
           <div className="grid grid-cols-3 gap-2 pt-4 border-t border-stone-100 text-center">
-            {categoryData.map((cat, idx) => (
-              <div key={idx} className="space-y-1">
-                <div className="text-base font-black text-stone-900 font-mono">{cat.percent}%</div>
-                <div className="flex items-center justify-center gap-1.5 text-[10px] text-stone-500 font-medium">
-                  <span className={`w-2 h-2 rounded-full ${cat.dotClass}`}></span>
-                  <span className="truncate max-w-[80px]" title={cat.name}>
-                    {cat.name.split(' ')[0]}
-                  </span>
+            {categoryData.length > 0 ? (
+              categoryData.slice(0, 3).map((cat, idx) => (
+                <div key={`donut-legend-${idx}`} className="space-y-1">
+                  <div className="text-base font-black text-stone-900 font-mono">{cat.percent}%</div>
+                  <div className="flex items-center justify-center gap-1.5 text-[10px] text-stone-500 font-medium">
+                    <span className={`w-2 h-2 rounded-full ${cat.dotClass || 'bg-pink-500'}`} style={{ backgroundColor: cat.color }}></span>
+                    <span className="truncate max-w-[80px]" title={`${cat.name} (${formatVND(cat.revenue || 0)})`}>
+                      {cat.name}
+                    </span>
+                  </div>
                 </div>
+              ))
+            ) : (
+              <div className="col-span-3 text-stone-400 text-xs py-3 text-center font-normal">
+                Chưa có dữ liệu cơ cấu ngành hàng
               </div>
-            ))}
+            )}
           </div>
         </div>
       </div>
@@ -957,26 +1491,32 @@ export default function AnalyticsTab({ onNavigateTab }) {
           </div>
 
           <div className="relative pl-6 space-y-6 before:absolute before:left-3 before:top-2 before:bottom-2 before:w-[2px] before:bg-stone-200">
-            {recentActivities.map((act, idx) => (
-              <div key={idx} className="relative flex items-start gap-3 group">
-                <div
-                  className={`absolute -left-[30px] top-0.5 w-6 h-6 rounded-full ${act.iconBg} flex items-center justify-center shadow-xs ring-4 ring-white`}
-                >
-                  {act.iconSvg}
-                </div>
-                <div className="flex-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-bold text-stone-800 group-hover:text-pink-600 transition">
-                      {act.title}
-                    </span>
-                    <span className="text-[10px] text-stone-400 font-medium whitespace-nowrap">
-                      {act.time}
-                    </span>
+            {recentActivities.length > 0 ? (
+              recentActivities.map((act, idx) => (
+                <div key={idx} className="relative flex items-start gap-3 group">
+                  <div
+                    className={`absolute -left-[30px] top-0.5 w-6 h-6 rounded-full ${act.iconBg} flex items-center justify-center shadow-xs ring-4 ring-white`}
+                  >
+                    {act.iconSvg}
                   </div>
-                  <p className="text-[11px] text-stone-500 mt-0.5 line-clamp-1">{act.desc}</p>
+                  <div className="flex-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold text-stone-800 group-hover:text-pink-600 transition">
+                        {act.title}
+                      </span>
+                      <span className="text-[10px] text-stone-400 font-medium whitespace-nowrap">
+                        {act.time}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-stone-500 mt-0.5 line-clamp-1">{act.desc}</p>
+                  </div>
                 </div>
+              ))
+            ) : (
+              <div className="text-xs text-stone-400 py-6 text-center font-normal">
+                Chưa có dữ liệu hoạt động được ghi nhận.
               </div>
-            ))}
+            )}
           </div>
 
           <div className="pt-4 mt-4 border-t border-stone-100 text-center">
@@ -1082,8 +1622,10 @@ export default function AnalyticsTab({ onNavigateTab }) {
                   ))
                 ) : (
                   <tr>
-                    <td colSpan="5" className="py-8 text-center text-stone-400 text-xs">
-                      Không tìm thấy đơn hàng nào phù hợp với từ khóa "{searchQuery}".
+                    <td colSpan="5" className="py-8 text-center text-stone-400 text-xs font-medium">
+                      {searchQuery
+                        ? `Không tìm thấy đơn hàng nào phù hợp với từ khóa "${searchQuery}".`
+                        : 'Chưa có đơn hàng nào trong hệ thống.'}
                     </td>
                   </tr>
                 )}

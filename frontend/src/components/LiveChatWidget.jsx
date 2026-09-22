@@ -107,6 +107,7 @@ export default function LiveChatWidget() {
       setMessages((prev) => [...prev, errMsg]);
     } finally {
       setIsLoading(false);
+      setTimeout(() => inputRef.current?.focus(), 80);
     }
   };
 
@@ -156,12 +157,18 @@ export default function LiveChatWidget() {
       const linkHref = match[2];
 
       // Nếu là link nội bộ cửa hàng
-      if (linkHref.startsWith('/') || linkHref.includes('product-detail')) {
+      let safeHref = (linkHref || '').trim();
+      if (!safeHref.startsWith('http://') && !safeHref.startsWith('https://')) {
+        if (!safeHref.startsWith('/')) {
+          safeHref = '/' + safeHref;
+        }
+      }
+
+      if (safeHref.startsWith('/') || safeHref.includes('product-detail') || safeHref.includes('product')) {
         elements.push(
           <Link
             key={`link_${match.index}`}
-            to={linkHref}
-            onClick={() => setIsOpen(false)}
+            to={safeHref}
             className="inline-flex items-center gap-1 font-bold text-sand hover:text-sand-dark underline decoration-sand/60 hover:decoration-sand px-1.5 py-0.5 rounded bg-sand/10 transition mx-0.5"
           >
             <span>🛍️ {linkText}</span>
@@ -227,23 +234,23 @@ export default function LiveChatWidget() {
         <div className="bg-ink text-white px-5 py-3.5 flex items-center justify-between shrink-0 shadow-xs">
           <div className="flex items-center gap-3">
             <div className="relative">
-              <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-stone-800 to-stone-700 flex items-center justify-center font-bold text-sand text-sm border border-stone-600 shadow-xs">
-                ✨
+              <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-stone-800 to-stone-700 flex items-center justify-center font-bold text-sand text-base border border-stone-600 shadow-xs">
+                👔
               </div>
               <span className="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-emerald-500 ring-2 ring-ink"></span>
             </div>
             <div>
               <div className="flex items-center gap-2">
                 <h3 className="text-white text-sm font-bold tracking-tight flex items-center gap-1.5">
-                  <span>H2T AI Stylist</span>
-                  <span className="text-[10px] font-semibold uppercase px-1.5 py-0.2 rounded-full bg-sand/20 text-sand border border-sand/30">
-                    Gemini AI
+                  <span>Tư Vấn Phong Cách H2T</span>
+                  <span className="text-[10px] font-semibold uppercase px-1.5 py-0.2 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                    Trực Tuyến
                   </span>
                 </h3>
               </div>
               <p className="text-[10px] text-stone-300 flex items-center gap-1.5">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-                <span>Tư vấn phong cách LifeWear & Tra cứu SP 24/7</span>
+                <span>Tư vấn trang phục & Tra cứu sản phẩm 24/7</span>
               </p>
             </div>
           </div>
@@ -281,14 +288,14 @@ export default function LiveChatWidget() {
           {/* Welcome Message if empty */}
           {messages.length === 0 && (
             <div className="text-center py-6 px-4">
-              <div className="w-14 h-14 rounded-2xl bg-white shadow-xs border border-stone-200 text-sand flex items-center justify-center mx-auto mb-3 text-2xl">
-                ✨
+              <div className="w-14 h-14 rounded-2xl bg-white shadow-xs border border-stone-200 text-ink flex items-center justify-center mx-auto mb-3 text-2xl">
+                👔
               </div>
               <h4 className="text-sm font-bold text-ink mb-1">
-                H2T LifeWear AI Stylist xin chào!
+                H2T LifeWear xin chào bạn!
               </h4>
               <p className="text-xs text-stone-600 leading-relaxed mb-4">
-                Em là trợ lý thời trang thông minh, hỗ trợ Anh/Chị phối đồ LifeWear tối giản và tra cứu toàn bộ sản phẩm tại H2T Store.
+                Em là chuyên viên tư vấn của H2T Store, luôn sẵn sàng hỗ trợ Anh/Chị chọn phong cách trang phục LifeWear và tìm kiếm sản phẩm phù hợp nhất.
               </p>
               <div className="p-3 bg-white rounded-2xl border border-stone-200/80 text-[11px] text-stone-500 text-left space-y-1.5 shadow-2xs">
                 <div className="font-semibold text-ink flex items-center gap-1.5">
@@ -317,8 +324,8 @@ export default function LiveChatWidget() {
                   className={`flex items-end gap-2 max-w-[88%] ${isUser ? 'flex-row-reverse' : 'flex-row'}`}
                 >
                   {!isUser && (
-                    <div className="w-7 h-7 rounded-xl bg-gradient-to-tr from-stone-800 to-stone-700 text-sand text-[11px] font-bold flex items-center justify-center shrink-0 shadow-xs border border-stone-600">
-                      ✨
+                    <div className="w-7 h-7 rounded-xl bg-gradient-to-tr from-stone-800 to-stone-700 text-white text-xs font-bold flex items-center justify-center shrink-0 shadow-xs border border-stone-600">
+                      H2T
                     </div>
                   )}
                   <div
@@ -336,14 +343,14 @@ export default function LiveChatWidget() {
             );
           })}
 
-          {/* AI Thinking Indicator */}
+          {/* Advisor Typing Indicator */}
           {isLoading && (
             <div className="flex items-start gap-2 animate-in fade-in duration-150">
-              <div className="w-7 h-7 rounded-xl bg-gradient-to-tr from-stone-800 to-stone-700 text-sand text-[11px] font-bold flex items-center justify-center shrink-0 shadow-xs border border-stone-600">
-                ✨
+              <div className="w-7 h-7 rounded-xl bg-gradient-to-tr from-stone-800 to-stone-700 text-white text-xs font-bold flex items-center justify-center shrink-0 shadow-xs border border-stone-600">
+                H2T
               </div>
               <div className="p-3.5 rounded-2xl bg-white border border-stone-200 text-stone-500 rounded-bl-xs flex items-center gap-2 shadow-2xs">
-                <span className="text-xs">H2T AI đang suy nghĩ...</span>
+                <span className="text-xs">Đang soạn phản hồi...</span>
                 <span className="flex items-center gap-1">
                   <span className="w-1.5 h-1.5 rounded-full bg-sand animate-bounce" style={{ animationDelay: '0ms' }} />
                   <span className="w-1.5 h-1.5 rounded-full bg-sand animate-bounce" style={{ animationDelay: '150ms' }} />
@@ -389,28 +396,28 @@ export default function LiveChatWidget() {
         </div>
 
         {/* Chat Input Footer */}
-        <div className="p-3 bg-white border-t border-stone-200 flex items-center gap-2 shrink-0">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            handleSendMessage();
+          }}
+          className="p-3 bg-white border-t border-stone-200 flex items-center gap-2 shrink-0 cursor-text"
+          onClick={() => inputRef.current?.focus()}
+        >
           <input
             ref={inputRef}
             type="text"
             id="livechat-input"
             value={inputValue}
             onChange={(e) => setInputValue(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                e.preventDefault();
-                handleSendMessage();
-              }
-            }}
-            placeholder="Hỏi H2T AI Stylist về phối đồ, sản phẩm..."
-            className="flex-1 px-4 py-2.5 text-xs bg-stone-100 rounded-2xl border-none focus:ring-1 focus:ring-ink focus:bg-white text-ink transition placeholder-stone-400 outline-none"
+            placeholder="Nhập câu hỏi về phối đồ, tìm sản phẩm..."
+            className="flex-1 px-4 py-2.5 text-xs bg-stone-100 focus:bg-white text-ink rounded-2xl border border-transparent focus:border-stone-300 focus:ring-1 focus:ring-ink transition placeholder-stone-400 outline-none select-text cursor-text"
             autoComplete="off"
-            disabled={isLoading}
+            onClick={(e) => e.stopPropagation()}
           />
           <button
-            type="button"
+            type="submit"
             id="livechat-send-btn"
-            onClick={() => handleSendMessage()}
             disabled={isLoading || !inputValue.trim()}
             className={`w-10 h-10 rounded-2xl flex items-center justify-center transition cursor-pointer shrink-0 shadow-xs ${
               isLoading || !inputValue.trim()
@@ -418,12 +425,13 @@ export default function LiveChatWidget() {
                 : 'bg-ink hover:bg-neutral-800 text-white'
             }`}
             title="Gửi câu hỏi"
+            onClick={(e) => e.stopPropagation()}
           >
             <svg className="w-4 h-4 transform rotate-90" fill="currentColor" viewBox="0 0 20 20">
               <path d="M10.894 2.553a1 1 0 00-1.788 0l-7 14a1 1 0 001.169 1.409l5-1.429A1 1 0 009 15.571V11a1 1 0 112 0v4.571a1 1 0 00.725.962l5 1.428a1 1 0 001.17-1.408l-7-14z" />
             </svg>
           </button>
-        </div>
+        </form>
       </div>
     </div>
   );
