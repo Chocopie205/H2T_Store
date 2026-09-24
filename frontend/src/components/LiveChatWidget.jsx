@@ -2,14 +2,35 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { authService } from '../services/authService.js';
 import { aiChatService } from '../services/aiChatService.js';
+import { productService } from '../services/productService.js';
 
 export default function LiveChatWidget() {
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState([]);
   const [inputValue, setInputValue] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [allProducts, setAllProducts] = useState(() => productService.getAllProducts());
   const messagesEndRef = useRef(null);
   const inputRef = useRef(null);
+
+  // Đảm bảo nạp dữ liệu sản phẩm đầy đủ để hiển thị ảnh & thẻ sản phẩm khi AI tư vấn
+  useEffect(() => {
+    productService.ensureLoaded().then((prods) => {
+      if (prods && prods.length > 0) {
+        setAllProducts(prods);
+      }
+    });
+
+    const handleProductsChange = (e) => {
+      if (e.detail?.products) {
+        setAllProducts(e.detail.products);
+      }
+    };
+    window.addEventListener('h2t:products-changed', handleProductsChange);
+    return () => {
+      window.removeEventListener('h2t:products-changed', handleProductsChange);
+    };
+  }, []);
 
   // Tải lịch sử đoạn chat của tài khoản hiện tại
   const loadHistory = async () => {
@@ -133,7 +154,13 @@ export default function LiveChatWidget() {
     }
   };
 
-  // Render nội dung tin nhắn Markdown với link sản phẩm có thể click trực tiếp
+  // Định dạng tiền tệ VND
+  const formatVND = (price) => {
+    if (!price && price !== 0) return '';
+    return new Intl.NumberFormat('vi-VN').format(price) + '₫';
+  };
+
+  // Render nội dung tin nhắn Markdown với link sản phẩm có thể click trực tiếp và hiển thị ảnh sản phẩm
   const renderMessageContent = (text) => {
     if (!text) return null;
 
@@ -142,6 +169,10 @@ export default function LiveChatWidget() {
     const elements = [];
     let lastIndex = 0;
     let match;
+
+    const currentProducts = allProducts && allProducts.length > 0
+      ? allProducts
+      : productService.getAllProducts();
 
     while ((match = linkRegex.exec(text)) !== null) {
       // Phần chữ trước link
@@ -164,18 +195,183 @@ export default function LiveChatWidget() {
         }
       }
 
-      if (safeHref.startsWith('/') || safeHref.includes('product-detail') || safeHref.includes('product')) {
+      const isProductLink =
+        safeHref.includes('product-detail') ||
+        safeHref.includes('/product/') ||
+        safeHref.startsWith('/product/') ||
+        safeHref.includes('?id=');
+
+      if (isProductLink) {
+        // Trích xuất ID sản phẩm từ URL nếu có
+        let prodId = null;
+        const idMatch = safeHref.match(/(?:product-detail|product)(?:\/|\?id=|\?.*&id=)([^?&#/]+)/i);
+        if (idMatch && idMatch[1]) {
+          prodId = idMatch[1].trim();
+        }
+
+        // Tên sản phẩm đã làm sạch tiền tố emoji / nhãn
+        const cleanName = linkText
+          .replace(/^[🛍️🛒\s\-\*\#]+/, '')
+          .replace(/[\s\->]+$/, '')
+          .trim()
+          .toLowerCase();
+
+        // Tìm sản phẩm trong danh mục thực tế
+        let product = prodId ? productService.getProductById(prodId) : null;
+        if (!product && prodId) {
+          product = currentProducts.find(
+            (p) => p.id === prodId || p.id?.toLowerCase() === prodId.toLowerCase()
+          );
+        }
+        if (!product && cleanName) {
+          product = currentProducts.find((p) => {
+            const pName = (p.name || '').toLowerCase();
+            return pName === cleanName || pName.includes(cleanName) || cleanName.includes(pName);
+          });
+        }
+
+        if (product) {
+          // Chuẩn bị danh sách tất cả hình ảnh của sản phẩm
+          const prodImages =
+            Array.isArray(product.images) && product.images.length > 0
+              ? product.images
+              : [
+                  product.coverImage ||
+                    product.image ||
+                    'https://images.unsplash.com/photo-1544441893-675973e31985?q=80&w=300',
+                ];
+
+          const primaryImg =
+            product.coverImage ||
+            prodImages[0] ||
+            'https://images.unsplash.com/photo-1544441893-675973e31985?q=80&w=300';
+          const targetUrl = `/product-detail?id=${product.id}`;
+          const hasDiscount = product.originalPrice && product.originalPrice > product.price;
+          const discountPercent = hasDiscount
+            ? Math.round(((product.originalPrice - product.price) / product.originalPrice) * 100)
+            : 0;
+
+          elements.push(
+            <div
+              key={`prod_card_${match.index}`}
+              className="my-2.5 rounded-2xl bg-white border border-stone-200 hover:border-ink hover:shadow-md transition-all group overflow-hidden"
+            >
+              <Link
+                to={targetUrl}
+                className="flex items-center gap-3 p-2.5 no-underline text-ink block"
+              >
+                {/* Ảnh đại diện sản phẩm */}
+                <div className="w-14 h-16 sm:w-16 sm:h-18 rounded-xl overflow-hidden bg-stone-100 shrink-0 border border-stone-200 relative group-hover:opacity-95">
+                  <img
+                    src={primaryImg}
+                    alt={product.name}
+                    className="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-300"
+                    onError={(e) => {
+                      e.target.src =
+                        'https://images.unsplash.com/photo-1544441893-675973e31985?q=80&w=200';
+                    }}
+                  />
+                  {hasDiscount && (
+                    <span className="absolute top-1 left-1 px-1 py-0.2 rounded text-[8px] font-bold bg-crimson text-white">
+                      -{discountPercent}%
+                    </span>
+                  )}
+                </div>
+
+                {/* Thông tin sản phẩm */}
+                <div className="min-w-0 flex-1 text-left">
+                  <div className="text-xs font-semibold text-ink group-hover:text-crimson transition line-clamp-2 leading-snug">
+                    {product.name}
+                  </div>
+                  <div className="text-[10px] text-stone mt-0.5 flex items-center gap-1.5 truncate">
+                    <span>{product.subCategoryName || product.group || 'H2T LifeWear'}</span>
+                    {product.gender && (
+                      <>
+                        <span className="text-stone-300">•</span>
+                        <span>
+                          {product.gender === 'MEN'
+                            ? 'Nam'
+                            : product.gender === 'WOMEN'
+                              ? 'Nữ'
+                              : 'Unisex'}
+                        </span>
+                      </>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2 mt-1">
+                    <span className="text-xs font-bold text-ink">
+                      {formatVND(product.price)}
+                    </span>
+                    {hasDiscount && (
+                      <span className="text-[10px] text-stone line-through">
+                        {formatVND(product.originalPrice)}
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                {/* Nút xem chi tiết */}
+                <div className="shrink-0 flex items-center gap-1 text-[11px] font-medium text-stone-400 group-hover:text-ink pr-1 transition">
+                  <span className="hidden sm:inline text-[10px]">Xem</span>
+                  <span className="text-sm font-bold group-hover:translate-x-0.5 transition">
+                    &rarr;
+                  </span>
+                </div>
+              </Link>
+
+              {/* Nhìn thấy tất cả hình ảnh của sản phẩm */}
+              {prodImages.length > 1 && (
+                <div className="px-2.5 py-1.5 bg-stone-50/80 border-t border-stone-100 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                  <span className="text-[9px] text-stone-400 shrink-0 font-medium">Tất cả ảnh:</span>
+                  {prodImages.map((imgUrl, imgIdx) => (
+                    <Link
+                      key={imgIdx}
+                      to={targetUrl}
+                      className="w-7 h-8 rounded-md border border-stone-200 overflow-hidden shrink-0 hover:border-ink hover:scale-105 transition"
+                      title={`${product.name} - Ảnh ${imgIdx + 1}`}
+                    >
+                      <img
+                        src={imgUrl}
+                        alt={`${product.name} - Ảnh ${imgIdx + 1}`}
+                        className="w-full h-full object-cover object-top"
+                        onError={(e) => {
+                          e.target.src =
+                            'https://images.unsplash.com/photo-1544441893-675973e31985?q=80&w=100';
+                        }}
+                      />
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        } else {
+          // Fallback nếu không khớp dữ liệu sản phẩm trong DB: Hiển thị badge đẹp kèm icon
+          elements.push(
+            <Link
+              key={`link_${match.index}`}
+              to={safeHref}
+              className="inline-flex items-center gap-1.5 font-semibold text-ink hover:text-crimson underline decoration-stone-300 hover:decoration-crimson px-2 py-1 rounded-lg bg-stone-100 hover:bg-stone-200 transition mx-0.5 my-0.5"
+            >
+              <span>🛍️ {linkText}</span>
+              <span className="text-[10px] text-stone-500">&rarr;</span>
+            </Link>
+          );
+        }
+      } else if (safeHref.startsWith('/')) {
+        // Link nội bộ khác (ví dụ /catalog?...)
         elements.push(
           <Link
             key={`link_${match.index}`}
             to={safeHref}
-            className="inline-flex items-center gap-1 font-bold text-sand hover:text-sand-dark underline decoration-sand/60 hover:decoration-sand px-1.5 py-0.5 rounded bg-sand/10 transition mx-0.5"
+            className="inline-flex items-center gap-1 font-semibold text-sand-dark hover:text-ink underline decoration-sand/60 hover:decoration-ink px-1.5 py-0.5 rounded bg-sand/10 transition mx-0.5"
           >
-            <span>🛍️ {linkText}</span>
+            <span>{linkText}</span>
             <span className="text-[10px]">&rarr;</span>
           </Link>
         );
       } else {
+        // Link ngoài
         elements.push(
           <a
             key={`ext_${match.index}`}

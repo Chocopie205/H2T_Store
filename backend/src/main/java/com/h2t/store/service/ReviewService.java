@@ -181,8 +181,21 @@ public class ReviewService {
         productRepository.save(product);
     }
 
+    /**
+     * Tăng số lượt hữu ích (helpful) cho một đánh giá
+     */
+    @Transactional
+    public int voteHelpful(Long reviewId) {
+        Review review = reviewRepository.findById(reviewId)
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy đánh giá với ID: " + reviewId));
+        int newCount = review.getHelpfulCount() + 1;
+        review.setHelpfulCount(newCount);
+        reviewRepository.save(review);
+        return newCount;
+    }
+
     private ReviewResponseDto toDto(Review review, String productName) {
-        return new ReviewResponseDto(
+        ReviewResponseDto dto = new ReviewResponseDto(
                 review.getId(),
                 review.getProductId(),
                 productName,
@@ -195,5 +208,7 @@ public class ReviewService {
                 review.getCreatedAt(),
                 review.getApproved()
         );
+        dto.setHelpfulCount(review.getHelpfulCount());
+        return dto;
     }
 }

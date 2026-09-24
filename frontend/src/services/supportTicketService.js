@@ -20,6 +20,23 @@ export const supportTicketService = {
   TOPIC_LABELS,
 
   getAllTickets() {
+    if (typeof window !== 'undefined' && !this._syncing) {
+      this._syncing = true;
+      apiClient
+        .get('/support/tickets')
+        .then((res) => {
+          const serverTickets = res.data?.data || res.data;
+          if (Array.isArray(serverTickets) && serverTickets.length > 0) {
+            localStorage.setItem(TICKETS_KEY, JSON.stringify(serverTickets));
+            window.dispatchEvent(new CustomEvent('h2t_ticket_updated', { detail: {} }));
+          }
+        })
+        .catch(() => {})
+        .finally(() => {
+          this._syncing = false;
+        });
+    }
+
     try {
       const data = localStorage.getItem(TICKETS_KEY);
       return data ? JSON.parse(data) : [];
@@ -35,67 +52,34 @@ export const supportTicketService = {
     const userEmail = (user.email || '').toLowerCase().trim();
     const userPhone = (user.phone || '').trim();
 
-    let userTickets = all.filter((t) => {
+    if (userEmail && typeof window !== 'undefined' && !this._userSyncing) {
+      this._userSyncing = true;
+      apiClient
+        .get(`/support/tickets?email=${encodeURIComponent(userEmail)}`)
+        .then((res) => {
+          const serverTickets = res.data?.data || res.data;
+          if (Array.isArray(serverTickets)) {
+            const currentAll = this.getAllTickets();
+            const otherTickets = currentAll.filter((t) => {
+              const tEmail = (t.email || '').toLowerCase().trim();
+              return tEmail !== userEmail;
+            });
+            const merged = [...serverTickets, ...otherTickets];
+            localStorage.setItem(TICKETS_KEY, JSON.stringify(merged));
+            window.dispatchEvent(new CustomEvent('h2t_ticket_updated', { detail: {} }));
+          }
+        })
+        .catch(() => {})
+        .finally(() => {
+          this._userSyncing = false;
+        });
+    }
+
+    const userTickets = all.filter((t) => {
       const tEmail = (t.email || '').toLowerCase().trim();
       const tPhone = (t.phone || '').trim();
       return (userEmail && tEmail === userEmail) || (userPhone && tPhone === userPhone);
     });
-
-    // Nếu người dùng chưa có ticket nào, tạo sẵn 1 ticket mẫu chào mừng & hướng dẫn đặc quyền
-    if (userTickets.length === 0 && userEmail) {
-      const welcomeTicket = {
-        id: 'TICK-WELCOME-01',
-        name: user.name || 'Quý khách',
-        phone: user.phone || '0988 888 888',
-        email: user.email,
-        topic: 'size',
-        topicLabel: 'Tư vấn chọn size & chất liệu',
-        message:
-          'Tôi là thành viên mới của H2T LifeWear, tôi muốn được hướng dẫn cách chọn size trang phục và quyền lợi đổi trả.',
-        status: 'replied',
-        createdAt: new Date(Date.now() - 3600000 * 24).toISOString(),
-        syncedEmail: true,
-        emailSentAt: new Date(Date.now() - 3600000 * 24).toISOString(),
-        replies: [
-          {
-            id: 'rep-welcome-01',
-            sender: 'H2T CSKH Specialist',
-            senderName: 'Minh Thảo',
-            senderRole: 'Chuyên viên LifeWear CSKH',
-            avatar:
-              'https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=200&auto=format&fit=crop',
-            text: `Chào bạn ${user.name || 'bạn'}! H2T rất vui mừng chào đón bạn đến với phong cách LifeWear 2026.
-
-1) Về chọn size: Bạn có thể sử dụng trang "Hướng Dẫn Chọn Size" thông minh trên thanh menu hoặc gửi chiều cao, cân nặng để CSKH tư vấn phom dáng chuẩn nhất.
-2) Về đổi hàng: H2T áp dụng chính sách ĐỔI HÀNG TẬN NHÀ TRONG 30 NGÀY. Bưu tá sẽ mang trang phục mới đến đổi và nhận lại đồ cũ cùng lúc, bạn không cần ra bưu cục.
-
-Bản hướng dẫn này đã được gửi đồng thời về email ${user.email}. Chúc bạn có trải nghiệm mua sắm an tâm tại H2T!`,
-            time: new Date(Date.now() - 3600000 * 23).toISOString(),
-          },
-        ],
-      };
-      all.unshift(welcomeTicket);
-      localStorage.setItem(TICKETS_KEY, JSON.stringify(all));
-      userTickets = [welcomeTicket];
-    } else {
-      // Cập nhật text nếu là welcome ticket cũ để giao diện luôn thoáng đãng
-      userTickets.forEach((t) => {
-        if (t && t.id === 'TICK-WELCOME-01' && t.replies && t.replies[0]) {
-          t.replies[0].senderName = 'Minh Thảo';
-          t.replies[0].senderRole = 'Chuyên viên LifeWear CSKH';
-          const replyText = typeof t.replies[0].text === 'string' ? t.replies[0].text : '';
-          if (!replyText.includes('LifeWear 2026')) {
-            t.replies[0].text = `Chào bạn ${user.name || 'bạn'}! H2T rất vui mừng chào đón bạn đến với phong cách LifeWear 2026.
-
-1) Về chọn size: Bạn có thể sử dụng trang "Hướng Dẫn Chọn Size" thông minh trên thanh menu hoặc gửi chiều cao, cân nặng để CSKH tư vấn phom dáng chuẩn nhất.
-2) Về đổi hàng: H2T áp dụng chính sách ĐỔI HÀNG TẬN NHÀ TRONG 30 NGÀY. Bưu tá sẽ mang trang phục mới đến đổi và nhận lại đồ cũ cùng lúc, bạn không cần ra bưu cục.
-
-Bản hướng dẫn này đã được gửi đồng thời về email ${user.email}. Chúc bạn có trải nghiệm mua sắm an tâm tại H2T!`;
-          }
-        }
-      });
-      localStorage.setItem(TICKETS_KEY, JSON.stringify(all));
-    }
 
     return userTickets.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
   },
@@ -204,43 +188,7 @@ Bản hướng dẫn này đã được gửi đồng thời về email ${user.e
           text: replyText,
         })
         .catch((err) => console.warn('[supportTicketService] Lưu reply vào SQLite:', err));
-    } else {
-      console.warn('Ticket chưa đồng bộ backend, bỏ qua lưu reply vào SQLite');
     }
-
-    // Mô phỏng phản hồi từ CSKH sau 1.5 giây
-    setTimeout(() => {
-      const refreshedAll = this.getAllTickets();
-      const refTicket = refreshedAll.find((t) => t.id === ticketId);
-      if (refTicket) {
-        const cskhReplyText = `H2T đã nhận thêm thông tin bổ sung: "${replyText}". Chúng tôi đã cập nhật vào hồ sơ hỗ trợ và gửi bản sao tới email ${ticket.email || 'của bạn'}.`;
-        refTicket.replies.push({
-          id: 'rep-cskh-' + Date.now(),
-          sender: 'H2T CSKH Specialist',
-          senderName: 'Hoàng Nam (CSKH H2T)',
-          avatar:
-            'https://images.unsplash.com/photo-1560250097-0b93528c311a?q=80&w=200&auto=format&fit=crop',
-          text: cskhReplyText,
-          time: new Date().toISOString(),
-        });
-        localStorage.setItem(TICKETS_KEY, JSON.stringify(refreshedAll));
-
-        // Lưu phản hồi CSKH vào SQLite nếu đã có backendId
-        if (refTicket.backendId) {
-          apiClient
-            .post(`/support/tickets/${refTicket.backendId}/replies`, {
-              sender: 'agent',
-              senderName: 'Hoàng Nam (CSKH H2T)',
-              text: cskhReplyText,
-            })
-            .catch((err) => console.warn('[supportTicketService] Lưu CSKH reply vào SQLite:', err));
-        }
-
-        // Phát event cập nhật nếu giao diện đang mở
-        window.dispatchEvent(new CustomEvent('h2t_ticket_updated', { detail: { ticketId } }));
-      }
-    }, 1500);
-
     localStorage.setItem(TICKETS_KEY, JSON.stringify(all));
     return ticket;
   },

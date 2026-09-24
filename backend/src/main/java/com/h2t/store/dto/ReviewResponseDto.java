@@ -15,6 +15,7 @@ public class ReviewResponseDto {
     private String category;
     private LocalDateTime createdAt;
     private Boolean approved;
+    private Integer helpfulCount = 0;
 
     public ReviewResponseDto() {
     }
@@ -121,5 +122,13 @@ public class ReviewResponseDto {
 
     public void setApproved(Boolean approved) {
         this.approved = approved;
+    }
+
+    public Integer getHelpfulCount() {
+        return helpfulCount != null ? helpfulCount : 0;
+    }
+
+    public void setHelpfulCount(Integer helpfulCount) {
+        this.helpfulCount = helpfulCount != null ? helpfulCount : 0;
     }
 }

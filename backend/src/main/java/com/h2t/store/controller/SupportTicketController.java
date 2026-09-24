@@ -45,12 +45,21 @@ public class SupportTicketController {
 
     /**
      * GET /api/support/tickets
-     * Lấy danh sách ticket của người dùng hiện tại (nếu có đăng nhập)
+     * Lấy danh sách ticket của người dùng hiện tại (nếu có đăng nhập hoặc theo email)
      */
     @GetMapping
-    public ResponseEntity<ApiResponse<List<SupportTicket>>> getTickets(Authentication authentication) {
+    public ResponseEntity<ApiResponse<List<SupportTicket>>> getTickets(
+            Authentication authentication,
+            @RequestParam(required = false) String email) {
+        String targetEmail = null;
         if (authentication != null && authentication.getName() != null) {
-            List<SupportTicket> tickets = supportTicketService.getTicketsByEmail(authentication.getName());
+            targetEmail = authentication.getName();
+        } else if (email != null && !email.isBlank()) {
+            targetEmail = email.trim();
+        }
+
+        if (targetEmail != null) {
+            List<SupportTicket> tickets = supportTicketService.getTicketsByEmail(targetEmail);
             return ResponseEntity.ok(ApiResponse.success("Lấy danh sách yêu cầu hỗ trợ thành công", tickets));
         }
         return ResponseEntity.ok(ApiResponse.success("OK", List.of()));

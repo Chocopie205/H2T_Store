@@ -67,17 +67,17 @@ export default function FloatingContact() {
             type="button"
             id="h2t-menu-livechat-btn"
             onClick={handleOpenLiveChat}
-            className="w-full text-left flex items-center gap-3 px-3 py-2.5 rounded-xl bg-gradient-to-r from-ink via-stone-900 to-stone-800 text-white hover:from-neutral-900 hover:to-neutral-800 transition group cursor-pointer shadow-xs mb-1 border border-stone-700/60"
+            className="w-full text-left flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-washi text-ink transition group cursor-pointer"
           >
-            <div className="w-8 h-8 rounded-lg bg-sand/20 text-sand flex items-center justify-center font-bold shrink-0 text-base shadow-2xs">
+            <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold shrink-0 text-base">
               💬
             </div>
             <div>
-              <span className="block font-semibold flex items-center gap-1.5">
+              <span className="block font-semibold group-hover:text-emerald-700 transition flex items-center gap-1.5">
                 <span>Tư Vấn Phong Cách</span>
-                <span className="text-[9px] px-1.5 py-0.2 rounded-full bg-emerald-500/30 text-emerald-300 font-medium">Online</span>
+                <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-medium">Online</span>
               </span>
-              <span className="block text-[10px] text-stone-300">Tư vấn phối đồ & Tra cứu SP</span>
+              <span className="block text-[10px] text-stone">Tư vấn phối đồ & Tra cứu SP</span>
             </div>
           </button>
 

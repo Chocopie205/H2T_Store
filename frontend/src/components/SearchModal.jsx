@@ -1,25 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
-import { productService } from '../services/productService.js';
-
-function removeVietnameseTones(str) {
-  if (!str) return '';
-  str = str.replace(/à|á|ạ|ả|ã|â|ầ|ấ|ậ|ẩ|ẫ|ă|ằ|ắ|ặ|ẳ|ẵ/g, 'a');
-  str = str.replace(/è|é|ẹ|ẻ|ẽ|ê|ề|ế|ệ|ể|ễ/g, 'e');
-  str = str.replace(/ì|í|ị|ỉ|ĩ/g, 'i');
-  str = str.replace(/ò|ó|ọ|ỏ|õ|ô|ồ|ố|ộ|ổ|ỗ|ơ|ờ|ớ|ợ|ở|ỡ/g, 'o');
-  str = str.replace(/ù|ú|ụ|ủ|ũ|ư|ừ|ứ|ự|ử|ữ/g, 'u');
-  str = str.replace(/ỳ|ý|ỵ|ỷ|ỹ/g, 'y');
-  str = str.replace(/đ/g, 'd');
-  str = str.replace(/À|Á|Ạ|Ả|Ã|Â|Ầ|Ấ|Ậ|Ẩ|Ẫ|Ă|Ằ|Ắ|Ặ|Ẳ|Ẵ/g, 'A');
-  str = str.replace(/È|É|Ẹ|Ẻ|Ẽ|Ê|Ề|Ế|Ệ|Ể|Ễ/g, 'E');
-  str = str.replace(/Ì|Í|Ị|Ỉ|Ĩ/g, 'I');
-  str = str.replace(/Ò|Ó|Ọ|Ỏ|Õ|Ô|Ồ|Ố|Ộ|Ổ|Ỗ|Ơ|Ờ|Ớ|Ợ|Ở|Ỡ/g, 'O');
-  str = str.replace(/Ù|Ú|Ụ|Ủ|Ũ|Ư|Ừ|Ứ|Ự|Ử|Ữ/g, 'U');
-  str = str.replace(/Ỳ|Ý|Ỵ|Ỷ|Ỹ/g, 'Y');
-  str = str.replace(/Đ/g, 'D');
-  return str.toLowerCase().trim();
-}
+import { productService, matchesSearchQuery } from '../services/productService.js';
 
 export default function SearchModal() {
   const [isOpen, setIsOpen] = useState(false);
@@ -36,43 +17,7 @@ export default function SearchModal() {
       return;
     }
 
-    const qLower = q.toLowerCase();
-    const qTones = removeVietnameseTones(q);
-    const matched = allProducts.filter((p) => {
-      const nameLower = (p.name || '').toLowerCase();
-      const nameTones = removeVietnameseTones(p.name);
-      const catLower = (
-        p.subCategory ||
-        p.subCategoryName ||
-        p.group ||
-        p.groupSlug ||
-        ''
-      ).toLowerCase();
-      const catTones = removeVietnameseTones(
-        p.subCategory || p.subCategoryName || p.group || p.groupSlug
-      );
-      const descLower = (p.description || '').toLowerCase();
-      const descTones = removeVietnameseTones(p.description);
-
-      return (
-        nameLower.includes(qLower) ||
-        (qTones && nameTones.includes(qTones)) ||
-        catLower.includes(qLower) ||
-        (qTones && catTones.includes(qTones)) ||
-        descLower.includes(qLower) ||
-        (qTones && descTones.includes(qTones)) ||
-        (p.materials &&
-          p.materials.some(
-            (m) =>
-              m.toLowerCase().includes(qLower) ||
-              (qTones && removeVietnameseTones(m).includes(qTones))
-          )) ||
-        (p.material &&
-          (p.material.toLowerCase().includes(qLower) ||
-            (qTones && removeVietnameseTones(p.material).includes(qTones))))
-      );
-    });
-
+    const matched = allProducts.filter((p) => matchesSearchQuery(p, q));
     setResults(matched);
   };
 

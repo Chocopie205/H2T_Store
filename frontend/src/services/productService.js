@@ -177,7 +177,56 @@ if (typeof window !== 'undefined') {
   _loadPromise = fetchProductsFromApi();
 }
 
+/**
+ * So khớp sản phẩm với từ khóa tìm kiếm (chuẩn hóa dùng chung cho toàn bộ storefront).
+ * - Ưu tiên khớp theo TÊN sản phẩm trước (nguyên cụm hoặc tất cả từ khóa trong tên).
+ * - Khớp theo DANH MỤC / NHÓM: chỉ khi CẢ CỤM TỪ KHÓA GỐC (nguyên câu, không tách rời) xuất hiện.
+ * - Không gộp material hay gender vào chuỗi tìm kiếm cứng.
+ */
+export function matchesSearchQuery(product, query) {
+  if (!product || !query || typeof query !== 'string') return false;
+  const rawQuery = query.toLowerCase().trim();
+  if (!rawQuery) return false;
+
+  const cleanQuery = removeVietnameseTones(rawQuery);
+  const keywords = cleanQuery.split(/\s+/).filter(Boolean);
+  if (keywords.length === 0) return false;
+
+  const nameRaw = (product.name || '').toLowerCase();
+  const nameClean = removeVietnameseTones(product.name || '');
+
+  // 1. Khớp nguyên cụm từ tìm kiếm trong tên sản phẩm (có dấu hoặc không dấu)
+  if (nameRaw.includes(rawQuery) || nameClean.includes(cleanQuery)) {
+    return true;
+  }
+
+  // 2. a) Nếu TẤT CẢ từ khóa đều xuất hiện trong TÊN sản phẩm (nameClean) -> khớp
+  if (keywords.every((kw) => nameClean.includes(kw))) {
+    return true;
+  }
+
+  // 3. b) Khớp theo DANH MỤC / NHÓM: chỉ khi CẢ CỤM TỪ KHÓA GỐC (nguyên câu, không tách rời)
+  // xuất hiện trong tên danh mục / nhóm (cả có dấu lẫn không dấu)
+  const catRaw = (product.subCategoryName || product.subCategory || '').toLowerCase();
+  const catClean = removeVietnameseTones(product.subCategoryName || product.subCategory || '');
+  const groupRaw = (product.group || product.groupSlug || '').toLowerCase();
+  const groupClean = removeVietnameseTones(product.group || product.groupSlug || '');
+
+  if (
+    catRaw.includes(rawQuery) ||
+    catClean.includes(cleanQuery) ||
+    groupRaw.includes(rawQuery) ||
+    groupClean.includes(cleanQuery)
+  ) {
+    return true;
+  }
+
+  return false;
+}
+
 export const productService = {
+  matchesSearchQuery,
+
   /**
    * Lấy toàn bộ danh sách sản phẩm hợp nhất (đồng bộ, ưu tiên dữ liệu từ API)
    */
@@ -309,30 +358,7 @@ export const productService = {
     const rawQuery = query.toLowerCase().trim();
     if (!rawQuery) return [];
 
-    const cleanQuery = removeVietnameseTones(rawQuery);
-    const keywords = cleanQuery.split(/\s+/).filter(Boolean);
-
-    const matches = _productsCache.filter((p) => {
-      const nameRaw = (p.name || '').toLowerCase();
-      const nameClean = removeVietnameseTones(p.name);
-      const catClean = removeVietnameseTones(p.subCategoryName || p.subCategory || '');
-      const groupClean = removeVietnameseTones(p.group || '');
-      const materialClean = removeVietnameseTones(p.material || '');
-      const genderClean =
-        p.gender === 'MEN'
-          ? 'nam men'
-          : p.gender === 'WOMEN'
-            ? 'nu women phu nu'
-            : 'phu kien accessory';
-
-      if (nameRaw.includes(rawQuery) || nameClean.includes(cleanQuery)) {
-        return true;
-      }
-
-      const combined = `${nameClean} ${catClean} ${groupClean} ${materialClean} ${genderClean}`;
-      return keywords.every((kw) => combined.includes(kw));
-    });
-
+    const matches = _productsCache.filter((p) => matchesSearchQuery(p, rawQuery));
     return limit ? matches.slice(0, limit) : matches;
   },
 

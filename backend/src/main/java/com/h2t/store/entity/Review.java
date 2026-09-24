@@ -44,6 +44,9 @@ public class Review {
 
     private Boolean approved = true; // mặc định true, dùng cho kiểm duyệt admin
 
+    @Column(name = "helpful_count")
+    private Integer helpfulCount = 0;
+
     public Review() {
     }
 
@@ -159,5 +162,13 @@ public class Review {
 
     public void setApproved(Boolean approved) {
         this.approved = approved;
+    }
+
+    public Integer getHelpfulCount() {
+        return helpfulCount != null ? helpfulCount : 0;
+    }
+
+    public void setHelpfulCount(Integer helpfulCount) {
+        this.helpfulCount = helpfulCount != null ? helpfulCount : 0;
     }
 }

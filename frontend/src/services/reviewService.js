@@ -89,13 +89,22 @@ export const reviewService = {
   },
 
   /**
-   * Thả tim / Hữu ích cho một đánh giá
-   * @param {string} reviewId
-   * @returns {number} Số lượt hữu ích mới
+   * Thả tim / Hữu ích cho một đánh giá (Lưu vào SQLite Backend)
+   * @param {string|number} reviewId
+   * @returns {Promise<number>} Số lượt hữu ích mới
    */
-  voteHelpful(reviewId) {
-    // Client UX helper
-    return 1;
+  async voteHelpful(reviewId) {
+    if (!reviewId) return 1;
+    try {
+      const res = await apiClient.post(`/reviews/${reviewId}/helpful`);
+      if (res && res.success && typeof res.data === 'number') {
+        return res.data;
+      }
+      return 1;
+    } catch (err) {
+      console.warn('[reviewService] Lỗi khi bình chọn hữu ích:', err);
+      return 1;
+    }
   },
 };
 

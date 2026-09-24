@@ -169,21 +169,76 @@ select:active {
   }
 }
 
+/* ================= GLOBAL SLEEK MINIMAL SCROLLBAR (ULTRA-THIN & FROSTED BLUR) ================= */
+/* Thanh cuộn siêu mảnh (4px), làm mờ hiệu ứng kính (blur cao), màu xám nhẹ nhàng, ẩn hoàn toàn nút mũi tên */
+html::-webkit-scrollbar,
+body::-webkit-scrollbar,
+*::-webkit-scrollbar {
+  width: 4px !important;
+  height: 4px !important;
+}
+
+html::-webkit-scrollbar-button,
+body::-webkit-scrollbar-button,
+*::-webkit-scrollbar-button {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+
+html::-webkit-scrollbar-track,
+body::-webkit-scrollbar-track,
+*::-webkit-scrollbar-track {
+  background: transparent !important;
+}
+
+html::-webkit-scrollbar-corner,
+body::-webkit-scrollbar-corner,
+*::-webkit-scrollbar-corner {
+  background: transparent !important;
+}
+
+html::-webkit-scrollbar-thumb,
+body::-webkit-scrollbar-thumb,
+*::-webkit-scrollbar-thumb {
+  background: rgba(140, 140, 140, 0.28) !important;
+  border-radius: 9999px !important;
+  backdrop-filter: blur(16px) !important;
+  -webkit-backdrop-filter: blur(16px) !important;
+  box-shadow: 0 0 6px 1px rgba(120, 120, 120, 0.4) !important;
+  transition: all 0.25s ease-in-out !important;
+}
+
+html::-webkit-scrollbar-thumb:hover,
+body::-webkit-scrollbar-thumb:hover,
+*::-webkit-scrollbar-thumb:hover {
+  background: rgba(100, 100, 100, 0.5) !important;
+  box-shadow: 0 0 8px 2px rgba(100, 100, 100, 0.55) !important;
+}
+
+/* Chuẩn Firefox & trình duyệt hiện đại */
+html,
+body,
+* {
+  scrollbar-width: thin !important;
+  scrollbar-color: rgba(140, 140, 140, 0.3) transparent !important;
+}
+
 /* Custom Sleek Scrollbar for Scrollable Tables & Panels */
 .custom-scrollbar::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 3.5px !important;
+  height: 3.5px !important;
 }
 .custom-scrollbar::-webkit-scrollbar-track {
-  background: #f5f5f4;
-  border-radius: 9999px;
+  background: transparent !important;
 }
 .custom-scrollbar::-webkit-scrollbar-thumb {
-  background: #d6d3d1;
-  border-radius: 9999px;
+  background: rgba(140, 140, 140, 0.28) !important;
+  border-radius: 9999px !important;
+  box-shadow: 0 0 5px 1px rgba(120, 120, 120, 0.35) !important;
 }
 .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-  background: #a8a29e;
+  background: rgba(100, 100, 100, 0.5) !important;
 }
 
 /* Triệt tiêu màu xanh nhạt mặc định khó chịu của Chrome / Edge Autofill */

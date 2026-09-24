@@ -2,6 +2,68 @@ import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { cartService } from '../services/cartService.js';
 import { showToast } from '../utils/toast.js';
+import { CATEGORIES } from '../constants/categories.js';
+
+const COLOR_NAMES = {
+  '#FFFFFF': 'Trắng',
+  '#1A1A1A': 'Đen',
+  '#222222': 'Đen Than',
+  '#2C2C2C': 'Đen Khói',
+  '#2D3748': 'Xanh Than',
+  '#1F2937': 'Xanh Midnight',
+  '#8FA89B': 'Xanh Sage',
+  '#A8D5BA': 'Xanh Bạc Hà',
+  '#5A4638': 'Nâu Đất',
+  '#5C4033': 'Nâu Gỗ',
+  '#8B5A2B': 'Nâu Caramel',
+  '#9E8A78': 'Be Sand',
+  '#BFA588': 'Be Sữa',
+  '#D3C5B4': 'Trắng Kem',
+  '#D6D6D6': 'Xám Bạc',
+  '#767676': 'Xám Xi Măng',
+  '#F3C4C8': 'Hồng Pastel',
+  '#EFEFEA': 'Trắng Ngà',
+  '#EDEBE8': 'Trắng Linen',
+  '#DCD6CD': 'Be Mộc',
+  '#F7F7F5': 'Trắng Sữa',
+  '#2E2E2E': 'Đen Tuyển',
+  '#C2B280': 'Vàng Cát',
+  '#2E4A3E': 'Xanh Rêu',
+  '#242C3D': 'Xanh Navy',
+  '#3D3D3D': 'Xám Đậm',
+  '#B8A696': 'Nâu Nhạt',
+  '#C4B7A6': 'Be Vintage',
+  '#808080': 'Xám Tiêu Chuẩn',
+};
+
+function getColorName(val) {
+  if (!val) return 'Tiêu chuẩn';
+  const upper = String(val).toUpperCase().trim();
+  if (COLOR_NAMES[upper]) return COLOR_NAMES[upper];
+  return val;
+}
+
+// Xây dựng bảng tra cứu danh mục thân thiện bằng tiếng Việt
+const SUBCAT_MAP = {};
+CATEGORIES.forEach((cat) => {
+  cat.groups?.forEach((grp) => {
+    grp.items?.forEach((it) => {
+      if (it.slug) {
+        SUBCAT_MAP[it.slug.toLowerCase()] = it.name;
+      }
+    });
+  });
+});
+
+function getSubCategoryName(slug) {
+  if (!slug) return 'LifeWear';
+  const clean = String(slug).toLowerCase().trim();
+  if (SUBCAT_MAP[clean]) return SUBCAT_MAP[clean];
+  return clean
+    .split('-')
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(' ');
+}
 
 export default function ProductQuickView() {
   const [product, setProduct] = useState(null);
@@ -16,11 +78,14 @@ export default function ProductQuickView() {
 
       const colors =
         prod.colors && prod.colors.length > 0
-          ? prod.colors.map((c) =>
-              typeof c === 'string'
-                ? { name: c, hex: c }
-                : { name: c.name || 'Mặc định', hex: c.hex || '#1A1A1A' }
-            )
+          ? prod.colors.map((c) => {
+              if (typeof c === 'string') {
+                return { name: getColorName(c), hex: c };
+              }
+              const hex = c.hex || '#1A1A1A';
+              const name = c.name && !c.name.startsWith('#') ? c.name : getColorName(hex);
+              return { name, hex };
+            })
           : [{ name: 'Tiêu chuẩn', hex: '#1A1A1A' }];
       setSelectedColor(colors[0]);
 
@@ -76,14 +141,15 @@ export default function ProductQuickView() {
         id: product.id,
         name: product.name,
         price: product.price,
+        originalPrice: product.originalPrice || product.price,
         image: images[0],
-        color: selectedColor.name || selectedColor.hex || '#1A1A1A',
+        color: selectedColor.hex || selectedColor.name || '#1A1A1A',
         size: selectedSize,
         quantity: 1,
       });
 
       showToast(
-        `Đã thêm ${product.name} (Màu: ${selectedColor.name} / Size: ${selectedSize}) vào giỏ hàng!`,
+        `Đã thêm ${product.name} (${selectedColor.name} / Size ${selectedSize}) vào giỏ hàng!`,
         'success'
       );
       handleClose();
@@ -111,15 +177,23 @@ export default function ProductQuickView() {
 
   const colorsList =
     product.colors && product.colors.length > 0
-      ? product.colors.map((c) =>
-          typeof c === 'string'
-            ? { name: c, hex: c }
-            : { name: c.name || 'Mặc định', hex: c.hex || '#1A1A1A' }
-        )
+      ? product.colors.map((c) => {
+          if (typeof c === 'string') {
+            return { name: getColorName(c), hex: c };
+          }
+          const hex = c.hex || '#1A1A1A';
+          const name = c.name && !c.name.startsWith('#') ? c.name : getColorName(hex);
+          return { name, hex };
+        })
       : [{ name: 'Tiêu chuẩn', hex: '#1A1A1A' }];
 
   const sizesList =
     product.sizes && product.sizes.length > 0 ? product.sizes : ['S', 'M', 'L', 'XL'];
+
+  const discountPercent =
+    product.originalPrice && product.originalPrice > product.price
+      ? Math.round((1 - product.price / product.originalPrice) * 100)
+      : 0;
 
   return (
     <div
@@ -133,32 +207,49 @@ export default function ProductQuickView() {
         id="quick-view-dialog"
         className="bg-white w-full max-w-3xl rounded-3xl overflow-hidden shadow-2xl border border-stone-200 flex flex-col md:flex-row transform transition-all duration-300 max-h-[90vh]"
       >
-        {/* Left: Product Image */}
-        <div className="md:w-1/2 bg-stone-100 relative min-h-[300px] md:min-h-[440px] flex items-center justify-center">
+        {/* Left: Product Image - Fills entire left column */}
+        <div className="md:w-1/2 bg-stone-100 relative min-h-[320px] md:min-h-[460px] flex items-stretch overflow-hidden">
           <img
             id="qv-main-image"
             src={images[0]}
             alt={product.name}
-            className="w-full h-full object-cover max-h-[440px]"
+            className="w-full h-full object-cover"
           />
-          <div className="absolute top-3 left-3 bg-white/90 backdrop-blur-xs px-2.5 py-1 rounded-full text-[10px] font-mono font-semibold uppercase text-ink">
-            {product.subCategory || 'LifeWear'}
+
+          {/* Subcategory Badge */}
+          <div className="absolute top-3.5 left-3.5 bg-white/95 backdrop-blur-xs px-3 py-1 rounded-full text-xs font-semibold text-ink shadow-xs border border-stone-200/80 flex items-center gap-1.5 z-10">
+            <span className="w-1.5 h-1.5 rounded-full bg-crimson" />
+            <span>{getSubCategoryName(product.subCategory)}</span>
           </div>
+
+          {/* Discount Badge */}
+          {discountPercent > 0 && (
+            <div className="absolute top-3.5 right-3.5 bg-crimson text-white px-2.5 py-1 rounded-full text-xs font-bold shadow-xs z-10">
+              -{discountPercent}%
+            </div>
+          )}
         </div>
 
         {/* Right: Details & Variant Selection */}
         <div className="md:w-1/2 p-6 sm:p-8 flex flex-col justify-between overflow-y-auto">
           <div>
-            {/* Header with Close Button */}
+            {/* Header: Title & Close Button */}
             <div className="flex items-start justify-between gap-4 mb-2">
-              <h3 className="font-sans text-lg sm:text-xl font-bold text-ink leading-snug">
-                {product.name}
-              </h3>
+              <div>
+                <span className="text-[11px] uppercase tracking-wider text-stone-400 font-bold block mb-1">
+                  H2T LifeWear
+                </span>
+                <h3 className="font-sans text-lg sm:text-xl font-bold text-ink leading-snug">
+                  {product.name}
+                </h3>
+              </div>
               <button
                 type="button"
                 id="close-quick-view-btn"
                 onClick={handleClose}
                 className="w-8 h-8 rounded-full bg-stone-100 hover:bg-stone-200 text-stone-500 hover:text-ink flex items-center justify-center text-sm font-bold cursor-pointer transition shrink-0"
+                title="Đóng"
+                aria-label="Đóng"
               >
                 ✕
               </button>
@@ -174,13 +265,14 @@ export default function ProductQuickView() {
                   {formatVND(product.originalPrice)}
                 </span>
               )}
-              <span className="text-[10px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">
-                Còn hàng
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-800 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200/80 shadow-2xs">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                <span>Còn hàng</span>
               </span>
             </div>
 
             {/* Description */}
-            <p className="text-xs text-stone-600 font-light leading-relaxed mb-6">
+            <p className="text-xs text-stone-600 font-light leading-relaxed mb-5">
               {product.description
                 ? product.description.length > 140
                   ? product.description.substring(0, 140) + '...'
@@ -192,26 +284,46 @@ export default function ProductQuickView() {
             <div className="mb-4">
               <div className="flex items-center justify-between mb-2">
                 <span className="text-xs font-semibold text-ink">Màu sắc:</span>
-                <span id="qv-selected-color-name" className="text-xs text-stone font-mono">
-                  {selectedColor.name}
+                <span
+                  id="qv-selected-color-name"
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink bg-stone-100 px-2.5 py-0.5 rounded-full border border-stone-200/80"
+                >
+                  <span
+                    className="w-2 h-2 rounded-full border border-black/20 shrink-0"
+                    style={{ backgroundColor: selectedColor.hex }}
+                  />
+                  <span>{selectedColor.name}</span>
                 </span>
               </div>
-              <div className="flex items-center gap-2">
-                {colorsList.map((col, idx) => (
-                  <button
-                    key={idx}
-                    type="button"
-                    onClick={() => setSelectedColor(col)}
-                    className={`qv-color-btn w-6 h-6 rounded-full border-2 transition cursor-pointer ${
-                      selectedColor.name === col.name
-                        ? 'border-ink scale-110'
-                        : 'border-transparent hover:scale-105'
-                    }`}
-                    style={{ backgroundColor: col.hex }}
-                    data-name={col.name}
-                    title={col.name}
-                  />
-                ))}
+              <div className="flex items-center gap-2.5">
+                {colorsList.map((col, idx) => {
+                  const isSelected = selectedColor.hex === col.hex || selectedColor.name === col.name;
+                  return (
+                    <button
+                      key={idx}
+                      type="button"
+                      onClick={() => setSelectedColor(col)}
+                      className={`qv-color-btn relative w-7 h-7 rounded-full transition cursor-pointer flex items-center justify-center ${
+                        isSelected
+                          ? 'ring-2 ring-offset-2 ring-ink scale-110'
+                          : 'border border-black/15 hover:scale-105'
+                      }`}
+                      style={{ backgroundColor: col.hex }}
+                      data-name={col.name}
+                      title={col.name}
+                    >
+                      {isSelected && (
+                        <span
+                          className={`w-1.5 h-1.5 rounded-full ${
+                            col.hex === '#FFFFFF' || col.hex.toLowerCase() === '#fff'
+                              ? 'bg-black'
+                              : 'bg-white'
+                          }`}
+                        />
+                      )}
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
@@ -224,35 +336,38 @@ export default function ProductQuickView() {
                 </span>
               </div>
               <div className="flex items-center gap-2">
-                {sizesList.map((sz, idx) => (
-                  <button
-                    key={idx}
-                    type="button"
-                    onClick={() => setSelectedSize(sz)}
-                    className={`qv-size-btn px-3 py-1.5 rounded-xl border text-xs font-medium transition cursor-pointer ${
-                      selectedSize === sz
-                        ? 'border-ink bg-ink text-white'
-                        : 'border-stone-200 bg-white text-stone-700 hover:border-stone-400'
-                    }`}
-                    data-size={sz}
-                  >
-                    {sz}
-                  </button>
-                ))}
+                {sizesList.map((sz, idx) => {
+                  const isSelected = selectedSize === sz;
+                  return (
+                    <button
+                      key={idx}
+                      type="button"
+                      onClick={() => setSelectedSize(sz)}
+                      className={`qv-size-btn px-3.5 py-1.5 rounded-xl border text-xs font-semibold transition cursor-pointer ${
+                        isSelected
+                          ? 'border-ink bg-ink text-white'
+                          : 'border-stone-200 bg-white text-stone-700 hover:border-stone-400'
+                      }`}
+                      data-size={sz}
+                    >
+                      {sz}
+                    </button>
+                  );
+                })}
               </div>
             </div>
           </div>
 
-          {/* Add to Cart & Full Details Button */}
+          {/* Clean, Standard Add to Cart & Full Details Button */}
           <div className="space-y-2 pt-4 border-t border-stone-100">
             <button
               type="button"
               id="qv-add-cart-btn"
               onClick={handleAddToCart}
-              className="w-full py-3.5 rounded-full bg-ink hover:bg-neutral-800 text-white text-xs font-semibold uppercase tracking-wider transition cursor-pointer shadow-sm active:scale-98 flex items-center justify-center gap-2"
+              className="w-full py-3.5 rounded-full bg-ink hover:bg-neutral-800 text-white text-xs font-bold uppercase tracking-wider transition cursor-pointer shadow-sm active:scale-98 flex items-center justify-center gap-2"
             >
               <svg
-                className="w-4 h-4"
+                className="w-4 h-4 shrink-0"
                 fill="none"
                 stroke="currentColor"
                 strokeWidth="1.8"

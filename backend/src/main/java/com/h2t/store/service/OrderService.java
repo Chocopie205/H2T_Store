@@ -5,6 +5,8 @@ import com.h2t.store.dto.CreateOrderRequest;
 import com.h2t.store.dto.OrderResponseDto;
 import com.h2t.store.entity.*;
 import com.h2t.store.repository.*;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -12,6 +14,7 @@ import java.security.SecureRandom;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Collectors;
@@ -19,6 +22,8 @@ import java.util.stream.Stream;
 
 @Service
 public class OrderService {
+
+    private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
 
     public static final double FREE_SHIPPING_THRESHOLD = 499000.0;
     public static final double STANDARD_SHIPPING_FEE = 30000.0;
@@ -131,6 +136,50 @@ public class OrderService {
 
         if (orderItems.isEmpty()) {
             throw new IllegalArgumentException("Không có sản phẩm nào để tạo đơn hàng");
+        }
+
+        // 1.5. Trừ kho tồn và phân bổ size trực tiếp trong CSDL SQLite
+        for (OrderItem item : orderItems) {
+            Product product = productRepository.findById(item.getProductId())
+                    .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy sản phẩm với mã: " + item.getProductId()));
+            int qtyToDeduct = item.getQuantity() != null ? item.getQuantity() : 1;
+            int currentStock = product.getStockQuantity() != null ? product.getStockQuantity() : 0;
+            if (currentStock < qtyToDeduct) {
+                throw new IllegalArgumentException("Sản phẩm '" + product.getName() + "' không đủ số lượng tồn kho (còn " + currentStock + ", yêu cầu " + qtyToDeduct + ")");
+            }
+
+            String sizeStockJson = product.getSizeStock();
+            if (sizeStockJson != null && !sizeStockJson.isBlank()) {
+                try {
+                    Map<String, Object> sizeMap = OBJECT_MAPPER.readValue(sizeStockJson, new TypeReference<Map<String, Object>>() {});
+                    String reqSize = item.getSize() != null ? item.getSize().trim() : null;
+                    if (reqSize != null && sizeMap.containsKey(reqSize)) {
+                        int currentSizeQty = ((Number) sizeMap.get(reqSize)).intValue();
+                        sizeMap.put(reqSize, Math.max(0, currentSizeQty - qtyToDeduct));
+                    } else if (!sizeMap.isEmpty()) {
+                        String maxKey = null;
+                        int maxVal = -1;
+                        for (Map.Entry<String, Object> entry : sizeMap.entrySet()) {
+                            int val = ((Number) entry.getValue()).intValue();
+                            if (val > maxVal) {
+                                maxVal = val;
+                                maxKey = entry.getKey();
+                            }
+                        }
+                        if (maxKey != null) {
+                            sizeMap.put(maxKey, Math.max(0, maxVal - qtyToDeduct));
+                        }
+                    }
+                    int newTotalStock = sizeMap.values().stream().mapToInt(v -> Math.max(0, ((Number) v).intValue())).sum();
+                    product.setSizeStock(OBJECT_MAPPER.writeValueAsString(sizeMap));
+                    product.setStockQuantity(newTotalStock);
+                } catch (Exception e) {
+                    product.setStockQuantity(Math.max(0, currentStock - qtyToDeduct));
+                }
+            } else {
+                product.setStockQuantity(Math.max(0, currentStock - qtyToDeduct));
+            }
+            productRepository.save(product);
         }
 
         // 2. Tính toán tài chính
@@ -301,6 +350,7 @@ public class OrderService {
 
         if (newStatus == OrderStatus.COMPLETED) {
             order.setCompletedAt(LocalDateTime.now());
+            incrementProductSalesCount(order);
         }
 
         Order updated = orderRepository.save(order);
@@ -339,6 +389,7 @@ public class OrderService {
         order.setStatus(OrderStatus.COMPLETED);
         order.setUpdatedAt(LocalDateTime.now());
         order.setCompletedAt(LocalDateTime.now());
+        incrementProductSalesCount(order);
 
         Order updated = orderRepository.save(order);
 
@@ -370,6 +421,7 @@ public class OrderService {
                 o.setStatus(OrderStatus.COMPLETED);
                 o.setUpdatedAt(now);
                 o.setCompletedAt(now);
+                incrementProductSalesCount(o);
                 toSave.add(o);
             }
         }
@@ -596,6 +648,20 @@ public class OrderService {
         List<User> users = userRepository.findAll();
         for (User u : users) {
             syncUserMembership(u.getId(), u.getEmail());
+        }
+    }
+
+    private void incrementProductSalesCount(Order order) {
+        if (order == null || order.getItems() == null) return;
+        for (OrderItem item : order.getItems()) {
+            if (item.getProductId() != null) {
+                productRepository.findById(item.getProductId()).ifPresent(prod -> {
+                    int currentSales = prod.getSalesCount() != null ? prod.getSalesCount() : 0;
+                    int qty = item.getQuantity() != null ? item.getQuantity() : 1;
+                    prod.setSalesCount(currentSales + qty);
+                    productRepository.save(prod);
+                });
+            }
         }
     }
 }

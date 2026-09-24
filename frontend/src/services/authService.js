@@ -8,18 +8,6 @@ const AUTH_EVENT_NAME = 'h2t:auth-changed';
 // Tự động kích hoạt dọn sạch các dữ liệu giả lập cũ trên trình duyệt để chuyển sang SQLite backend 100%
 autoPurgeLegacyCache();
 
-// Voucher chào mừng thành viên mới
-export const WELCOME_VOUCHER = {
-  code: 'THANHVIENMOI',
-  discount: 20,
-  discountLabel: 'GIẢM 20%',
-  title: 'Ưu Đãi Thành Viên Mới',
-  description: 'Giảm 20% cho đơn hàng đầu tiên tại H2T Store',
-  minOrder: 'Áp dụng cho mọi giá trị đơn',
-  expiry: '30 ngày kể từ ngày đăng ký',
-  isUsed: false,
-  tag: 'Mới nhận',
-};
 
 /**
  * Chuẩn hóa và làm sạch chuỗi đường dẫn ảnh đại diện, loại bỏ các tiền tố relative thừa

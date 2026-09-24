@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { cartService } from '../../services/cartService';
+import { productService } from '../../services/productService';
 import { showToast } from '../../utils/toast';
 import usePageMeta from '../../hooks/usePageMeta';
 
@@ -142,18 +143,34 @@ export default function LookbookPage() {
   const handleBuyFullSet = async (look) => {
     setBuyingId(look.id);
     try {
+      const itemsToAdd = [];
       for (const item of look.items) {
-        await cartService.addItem({
-          id: item.id,
-          name: item.name,
-          price: item.price,
-          size: item.size,
-          color: item.color,
-          image: item.image,
+        const realProd = await productService.fetchProductById(item.id);
+        if (!realProd) {
+          showToast(`Sản phẩm với mã "${item.id}" hiện không tồn tại trong hệ thống.`, 'error');
+          return;
+        }
+        const stock =
+          realProd.stockQuantity !== undefined ? realProd.stockQuantity : realProd.stock;
+        if (stock !== undefined && stock <= 0) {
+          showToast(`Sản phẩm "${realProd.name}" hiện đã hết hàng.`, 'warning');
+          return;
+        }
+        itemsToAdd.push({
+          id: realProd.id,
+          name: realProd.name,
+          price: realProd.price,
+          size: item.size || realProd.sizes?.[0] || 'L',
+          color: item.color || realProd.colors?.[0] || 'Tiêu chuẩn',
+          image: realProd.coverImage || realProd.images?.[0] || item.image,
           quantity: 1,
         });
       }
-      showToast(`Đã thêm trọn bộ ${look.items.length} món đồ vào giỏ hàng!`, 'success');
+
+      for (const it of itemsToAdd) {
+        await cartService.addItem(it);
+      }
+      showToast(`Đã thêm trọn bộ ${itemsToAdd.length} món đồ vào giỏ hàng!`, 'success');
       window.dispatchEvent(new CustomEvent('h2t:open-cart-drawer'));
     } catch (err) {
       showToast(err.message || 'Vui lòng đăng nhập để thêm vào giỏ hàng', 'info');

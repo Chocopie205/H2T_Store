@@ -1,6 +1,7 @@
 package com.h2t.store.controller;
 
 import com.h2t.store.dto.*;
+import com.h2t.store.entity.AuditLog;
 import com.h2t.store.entity.OrderStatus;
 import com.h2t.store.service.AdminService;
 import com.h2t.store.service.OrderService;
@@ -8,9 +9,11 @@ import com.h2t.store.service.ReviewService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/admin")
@@ -263,6 +266,52 @@ public class AdminController {
         try {
             ReviewResponseDto updated = reviewService.setReviewApproval(id, approved);
             return ResponseEntity.ok(ApiResponse.success("Cập nhật trạng thái duyệt đánh giá thành công", updated));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(ApiResponse.error(e.getMessage()));
+        }
+    }
+
+    /**
+     * GET /api/admin/audit-logs
+     * Danh sách nhật ký kiểm toán quản trị viên từ CSDL SQLite
+     */
+    @GetMapping("/audit-logs")
+    public ResponseEntity<ApiResponse<List<AuditLog>>> getAuditLogs() {
+        List<AuditLog> logs = adminService.getAuditLogs();
+        return ResponseEntity.ok(ApiResponse.success("Lấy danh sách nhật ký kiểm toán thành công", logs));
+    }
+
+    /**
+     * POST /api/admin/audit-logs
+     * Ghi nhận 1 sự kiện kiểm toán mới vào CSDL SQLite
+     */
+    @PostMapping("/audit-logs")
+    public ResponseEntity<ApiResponse<AuditLog>> logAudit(
+            Authentication authentication,
+            @RequestBody Map<String, String> body) {
+        String adminEmail = authentication != null ? authentication.getName() : "admin@h2t.vn";
+        String action = body != null ? body.getOrDefault("action", "ADMIN_ACTION") : "ADMIN_ACTION";
+        String details = body != null ? body.get("details") : null;
+        String userAgent = body != null ? body.get("userAgent") : null;
+        AuditLog saved = adminService.logAudit(adminEmail, action, details, null, userAgent);
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success("Ghi log kiểm toán thành công", saved));
+    }
+
+    /**
+     * PUT /api/admin/change-password
+     * Đổi mật khẩu tài khoản quản trị viên (yêu cầu mật khẩu cũ, băm BCrypt)
+     */
+    @PutMapping("/change-password")
+    public ResponseEntity<ApiResponse<Void>> changePassword(
+            Authentication authentication,
+            @RequestBody Map<String, String> body) {
+        String adminEmail = authentication != null ? authentication.getName() : null;
+        String currentPassword = body != null ? body.get("currentPassword") : null;
+        String newPassword = body != null ? body.get("newPassword") : null;
+
+        try {
+            adminService.changeAdminPassword(adminEmail, currentPassword, newPassword);
+            return ResponseEntity.ok(ApiResponse.success("Đổi mật khẩu thành công", null));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(ApiResponse.error(e.getMessage()));
         }

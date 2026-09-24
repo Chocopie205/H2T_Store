@@ -20,10 +20,38 @@ function getStorageKey(user) {
 
 export const membershipService = {
   /**
-   * Lấy dữ liệu thành viên theo tài khoản (mặc định lấy theo tài khoản đang đăng nhập)
+   * Lấy dữ liệu thành viên theo tài khoản (đồng bộ với CSDL SQLite Backend)
    */
   getData(user) {
-    const key = getStorageKey(user);
+    const currentUser =
+      user || (typeof authService !== 'undefined' ? authService.getCurrentUser() : null);
+    const key = getStorageKey(currentUser);
+
+    // Kích hoạt đồng bộ ngầm từ API SQLite nếu có token
+    if (typeof window !== 'undefined' && apiClient.getToken() && !this._syncing) {
+      this._syncing = true;
+      apiClient
+        .get('/membership')
+        .then((res) => {
+          const serverData = res.data?.data || res.data;
+          if (serverData && typeof serverData === 'object') {
+            const current = this.getData(currentUser);
+            const updated = {
+              ...current,
+              points: serverData.points ?? current.points,
+              bonusPoints: serverData.bonusPoints ?? current.bonusPoints,
+              spentPoints: serverData.spentPoints ?? current.spentPoints,
+              totalSpent: serverData.totalSpent ?? current.totalSpent,
+            };
+            this.saveData(updated, currentUser);
+          }
+        })
+        .catch(() => {})
+        .finally(() => {
+          this._syncing = false;
+        });
+    }
+
     try {
       const raw = localStorage.getItem(key);
       if (raw) {
@@ -37,8 +65,35 @@ export const membershipService = {
       totalSpent: 0,
       claimedVouchers: [],
     };
-    this.saveData(initial, user);
+    this.saveData(initial, currentUser);
     return initial;
+  },
+
+  /**
+   * Tải trực tiếp dữ liệu thành viên từ API backend SQLite
+   */
+  async fetchData(user) {
+    const currentUser =
+      user || (typeof authService !== 'undefined' ? authService.getCurrentUser() : null);
+    try {
+      const res = await apiClient.get('/membership');
+      const serverData = res.data?.data || res.data;
+      if (serverData && typeof serverData === 'object') {
+        const current = this.getData(currentUser);
+        const updated = {
+          ...current,
+          points: serverData.points ?? current.points,
+          bonusPoints: serverData.bonusPoints ?? current.bonusPoints,
+          spentPoints: serverData.spentPoints ?? current.spentPoints,
+          totalSpent: serverData.totalSpent ?? current.totalSpent,
+        };
+        this.saveData(updated, currentUser);
+        return updated;
+      }
+    } catch (e) {
+      console.warn('Lỗi khi tải dữ liệu membership từ backend:', e);
+    }
+    return this.getData(currentUser);
   },
 
   /**
@@ -204,13 +259,31 @@ export const membershipService = {
     return this.getCurrentTier(user);
   },
 
-  addPoints(amount, user) {
+  async addPoints(amount, user) {
     const currentUser =
       user || (typeof authService !== 'undefined' ? authService.getCurrentUser() : null);
     const data = this.getData(currentUser);
-    data.bonusPoints = (data.bonusPoints || 0) + Number(amount || 0);
-    data.points = (data.points || 0) + Number(amount || 0);
+    const add = Number(amount || 0);
+    data.bonusPoints = (data.bonusPoints || 0) + add;
+    data.points = (data.points || 0) + add;
     this.saveData(data, currentUser);
+
+    // Đồng bộ lên SQLite Backend
+    try {
+      if (apiClient.getToken()) {
+        const res = await apiClient.post('/membership/add-points', { amount: add });
+        const serverData = res.data?.data || res.data;
+        if (serverData) {
+          data.points = serverData.points ?? data.points;
+          data.bonusPoints = serverData.bonusPoints ?? data.bonusPoints;
+          data.spentPoints = serverData.spentPoints ?? data.spentPoints;
+          data.totalSpent = serverData.totalSpent ?? data.totalSpent;
+          this.saveData(data, currentUser);
+        }
+      }
+    } catch (e) {
+      console.warn('[membershipService] Lỗi khi cộng điểm lên SQLite:', e);
+    }
   },
 
   async redeemPoints(pointsCost, voucherCode, discountAmount, user) {
@@ -219,6 +292,15 @@ export const membershipService = {
     const data = this.getData(currentUser);
     if ((data.points || 0) < pointsCost) {
       return { success: false, message: 'Bạn không đủ điểm thưởng để quy đổi voucher này.' };
+    }
+
+    // Gửi yêu cầu trừ điểm lên CSDL SQLite
+    try {
+      if (apiClient.getToken()) {
+        await apiClient.post('/membership/redeem-points', { pointsCost });
+      }
+    } catch (err) {
+      console.warn('[membershipService] Lỗi khi trừ điểm trên SQLite:', err);
     }
 
     // Gửi yêu cầu lưu voucher vào CSDL SQLite (user_vouchers)

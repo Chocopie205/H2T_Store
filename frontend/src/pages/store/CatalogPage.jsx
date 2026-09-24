@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { productService, removeVietnameseTones } from '../../services/productService';
+import { productService, matchesSearchQuery } from '../../services/productService';
 import { categoryService } from '../../services/categoryService';
 import ProductCard from '../../components/ProductCard';
 import usePageMeta from '../../hooks/usePageMeta';
@@ -276,28 +276,7 @@ export default function CatalogPage() {
         }
 
         if (searchQuery) {
-          const rawQuery = searchQuery.toLowerCase().trim();
-          const cleanQuery = removeVietnameseTones(rawQuery);
-          const keywords = cleanQuery.split(/\s+/).filter(Boolean);
-
-          const nameRaw = (product.name || '').toLowerCase();
-          const nameClean = removeVietnameseTones(product.name);
-          const catClean = removeVietnameseTones(product.subCategoryName || '');
-          const groupClean = removeVietnameseTones(product.group || '');
-          const materialClean = removeVietnameseTones(product.material || '');
-          const genderClean =
-            product.gender === 'MEN'
-              ? 'nam men'
-              : product.gender === 'WOMEN'
-                ? 'nu women phu nu'
-                : 'phu kien accessory';
-
-          const combined = `${nameClean} ${catClean} ${groupClean} ${materialClean} ${genderClean}`;
-          const match =
-            nameRaw.includes(rawQuery) ||
-            nameClean.includes(cleanQuery) ||
-            (keywords.length > 0 && keywords.every((kw) => combined.includes(kw)));
-          if (!match) return false;
+          if (!matchesSearchQuery(product, searchQuery)) return false;
         }
 
         return true;

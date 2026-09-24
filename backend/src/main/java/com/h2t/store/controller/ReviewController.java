@@ -61,4 +61,18 @@ public class ReviewController {
             return ResponseEntity.badRequest().body(ApiResponse.error(e.getMessage()));
         }
     }
+
+    /**
+     * POST /api/reviews/{id}/helpful
+     * Tăng số lượt hữu ích của 1 đánh giá
+     */
+    @PostMapping("/{id}/helpful")
+    public ResponseEntity<ApiResponse<Integer>> voteHelpful(@PathVariable Long id) {
+        try {
+            int newCount = reviewService.voteHelpful(id);
+            return ResponseEntity.ok(ApiResponse.success("Bình chọn hữu ích thành công", newCount));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(ApiResponse.error(e.getMessage()));
+        }
+    }
 }

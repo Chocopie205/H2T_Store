@@ -1,8 +1,122 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { formatVND, formatDate } from '../../../utils/formatters.js';
 import { apiClient } from '../../../services/apiClient.js';
 import { showToast } from '../../../components/Toast.jsx';
 import { getAdminAuthHeaders, handleAdminSessionExpired } from '../../../utils/authHelpers.js';
+
+const CATEGORY_PALETTES = [
+  {
+    color: '#EC4899',
+    gradient: 'from-pink-500 to-rose-500',
+    barBg: 'bg-gradient-to-t from-pink-600 via-pink-500 to-rose-400',
+    dotClass: 'bg-pink-500',
+    lightBg: 'bg-pink-50 text-pink-700 border-pink-200/80',
+    textColor: 'text-pink-600',
+  },
+  {
+    color: '#8B5CF6',
+    gradient: 'from-purple-500 to-indigo-500',
+    barBg: 'bg-gradient-to-t from-purple-600 via-purple-500 to-indigo-400',
+    dotClass: 'bg-purple-500',
+    lightBg: 'bg-purple-50 text-purple-700 border-purple-200/80',
+    textColor: 'text-purple-600',
+  },
+  {
+    color: '#06B6D4',
+    gradient: 'from-cyan-500 to-sky-500',
+    barBg: 'bg-gradient-to-t from-cyan-600 via-cyan-500 to-sky-400',
+    dotClass: 'bg-cyan-500',
+    lightBg: 'bg-cyan-50 text-cyan-700 border-cyan-200/80',
+    textColor: 'text-cyan-600',
+  },
+  {
+    color: '#F59E0B',
+    gradient: 'from-amber-500 to-orange-500',
+    barBg: 'bg-gradient-to-t from-amber-600 via-amber-500 to-orange-400',
+    dotClass: 'bg-amber-500',
+    lightBg: 'bg-amber-50 text-amber-700 border-amber-200/80',
+    textColor: 'text-amber-600',
+  },
+  {
+    color: '#10B981',
+    gradient: 'from-emerald-500 to-teal-500',
+    barBg: 'bg-gradient-to-t from-emerald-600 via-emerald-500 to-teal-400',
+    dotClass: 'bg-emerald-500',
+    lightBg: 'bg-emerald-50 text-emerald-700 border-emerald-200/80',
+    textColor: 'text-emerald-600',
+  },
+  {
+    color: '#3B82F6',
+    gradient: 'from-blue-500 to-indigo-600',
+    barBg: 'bg-gradient-to-t from-blue-600 via-blue-500 to-indigo-400',
+    dotClass: 'bg-blue-500',
+    lightBg: 'bg-blue-50 text-blue-700 border-blue-200/80',
+    textColor: 'text-blue-600',
+  },
+];
+
+function normalizeCategoryName(rawName) {
+  if (!rawName) return 'Trang Phục Khác';
+  const n = String(rawName).trim();
+  const lower = n.toLowerCase();
+
+  // Bỏ hậu tố giới tính Nam/Nữ để nhóm chuẩn theo danh mục sản phẩm (ngành hàng)
+  let cleaned = n.replace(/\s+(Nam|Nữ|Unisex)$/i, '').trim();
+
+  if (lower === 'áo nam' || lower === 'áo thun & croptop') return 'Áo Thun & Polo';
+  if (lower === 'áo khoác nữ' || lower === 'áo khoác nam') return 'Áo Khoác';
+  if (lower === 'quần nam' || lower === 'quần nữ') return 'Quần Thời Trang';
+  if (lower === 'áo & đầm nữ') return 'Đầm Liền & Chân Váy';
+  if (lower === 'áo sơ mi & áo kiểu') return 'Áo Sơ Mi';
+  if (lower === 'quần kaki & baggy' || lower === 'quần tây & ống rộng') return 'Quần Kaki & Quần Âu';
+  if (lower === 'áo khoác cardigan') return 'Áo Len & Cardigan';
+
+  return cleaned || 'Trang Phục Khác';
+}
+
+function getProductCategoryLabel(product, fallbackName = '') {
+  const pName = (fallbackName || product?.name || '').trim();
+  const subName = (product?.subCategoryName || '').trim();
+  const subSlug = (product?.subCategory || '').trim().toLowerCase();
+
+  // 1. Phân loại theo subCategoryName chuẩn (loại bỏ hậu tố Nam/Nữ)
+  if (subName) {
+    let cleaned = subName.replace(/\s+(Nam|Nữ|Unisex)$/i, '').trim();
+    if (cleaned.toLowerCase() === 'áo thun & croptop') cleaned = 'Áo Thun & Polo';
+    if (cleaned.toLowerCase() === 'áo sơ mi & áo kiểu') cleaned = 'Áo Sơ Mi';
+    if (cleaned.toLowerCase() === 'quần kaki & baggy' || cleaned.toLowerCase() === 'quần tây & ống rộng') cleaned = 'Quần Kaki & Quần Âu';
+    if (cleaned.toLowerCase() === 'áo khoác cardigan') cleaned = 'Áo Len & Cardigan';
+    if (cleaned) return cleaned;
+  }
+
+  // 2. Phân loại theo subSlug
+  if (subSlug.includes('blazer') || subSlug.includes('vest')) return 'Áo Blazer & Vest';
+  if (subSlug.includes('khoac') || subSlug.includes('jacket') || subSlug.includes('phao')) return 'Áo Khoác Gió & Phao';
+  if (subSlug.includes('thun') || subSlug.includes('polo') || subSlug.includes('tshirt')) return 'Áo Thun & Polo';
+  if (subSlug.includes('so-mi') || subSlug.includes('shirt')) return 'Áo Sơ Mi';
+  if (subSlug.includes('jean') || subSlug.includes('denim')) return 'Quần Jean & Denim';
+  if (subSlug.includes('kaki') || subSlug.includes('chino') || subSlug.includes('tay')) return 'Quần Kaki & Quần Âu';
+  if (subSlug.includes('short')) return 'Quần Short';
+  if (subSlug.includes('dam') || subSlug.includes('dress') || subSlug.includes('vay')) return 'Đầm Liền & Chân Váy';
+  if (subSlug.includes('hoodie') || subSlug.includes('sweat')) return 'Áo Nỉ & Hoodie';
+  if (subSlug.includes('len') || subSlug.includes('knit')) return 'Áo Len & Cardigan';
+
+  // 3. Phân loại theo từ khóa tên sản phẩm
+  const n = pName.toLowerCase();
+  if (n.includes('blazer') || n.includes('vest')) return 'Áo Blazer & Vest';
+  if (n.includes('khoác') || n.includes('jacket') || n.includes('parka') || n.includes('phao') || n.includes('bomber')) return 'Áo Khoác Gió & Phao';
+  if (n.includes('polo') || n.includes('thun') || n.includes('t-shirt') || n.includes('bồ đào nha') || n.includes('croptop')) return 'Áo Thun & Polo';
+  if (n.includes('sơ mi') || n.includes('shirt')) return 'Áo Sơ Mi';
+  if (n.includes('jean') || n.includes('denim') || n.includes('bò')) return 'Quần Jean & Denim';
+  if (n.includes('kaki') || n.includes('âu') || n.includes('tây') || n.includes('chino')) return 'Quần Kaki & Quần Âu';
+  if (n.includes('short') || n.includes('soóc') || n.includes('lửng')) return 'Quần Short';
+  if (n.includes('đầm') || n.includes('váy') || n.includes('dress') || n.includes('skirt')) return 'Đầm Liền & Chân Váy';
+  if (n.includes('hoodie') || n.includes('nỉ')) return 'Áo Nỉ & Hoodie';
+  if (n.includes('len') || n.includes('cardigan')) return 'Áo Len & Cardigan';
+  if (n.includes('túi') || n.includes('balo') || n.includes('mũ') || n.includes('nón') || n.includes('thắt lưng') || n.includes('ví') || n.includes('tất') || n.includes('giày')) return 'Phụ Kiện';
+
+  return 'Trang Phục Khác';
+}
 
 function createSplinePath(points) {
   if (!points || points.length === 0) return '';
@@ -224,21 +338,8 @@ function calculateSQLiteAnalytics(orders, products, period, isCustomActive, star
   filteredOrders.forEach((o) => {
     const items = o.items || [];
     items.forEach((it) => {
-      let cat = 'Trang Phục Khác';
-      if (it.productId && productMap.has(it.productId)) {
-        const p = productMap.get(it.productId);
-        if (p.group) cat = p.group;
-        else if (p.subCategoryName) cat = p.subCategoryName;
-      } else if (it.productName) {
-        const n = it.productName.toLowerCase();
-        if (n.includes('khoác') || n.includes('jacket') || n.includes('blazer') || n.includes('vest')) {
-          cat = 'Áo Khoác Nữ';
-        } else if (n.includes('sơ mi') || n.includes('polo') || n.includes('thun') || n.includes('áo')) {
-          cat = 'Áo Sơ Mi & Polo';
-        } else if (n.includes('quần') || n.includes('pant') || n.includes('short')) {
-          cat = 'Quần Âu & Jeans';
-        }
-      }
+      const p = it.productId && productMap.has(it.productId) ? productMap.get(it.productId) : null;
+      const cat = getProductCategoryLabel(p, it.productName || it.title || '');
 
       const q = Number(it.quantity || 1);
       const price = Number(it.price || 0);
@@ -248,12 +349,9 @@ function calculateSQLiteAnalytics(orders, products, period, isCustomActive, star
   });
 
   const totalQty = Array.from(categoryQty.values()).reduce((sum, v) => sum + v, 0);
-  const colors = ['#EC4899', '#8B5CF6', '#F59E0B', '#06B6D4', '#10B981'];
-  const dotClasses = ['bg-pink-500', 'bg-purple-500', 'bg-amber-500', 'bg-cyan-500', 'bg-emerald-500'];
 
   const categoryBreakdown = [];
   if (totalQty > 0) {
-    let cIdx = 0;
     categoryQty.forEach((qty, name) => {
       const pct = Math.round((qty / totalQty) * 1000) / 10;
       categoryBreakdown.push({
@@ -261,10 +359,20 @@ function calculateSQLiteAnalytics(orders, products, period, isCustomActive, star
         percent: pct,
         quantity: qty,
         revenue: categoryRev.get(name) || 0,
-        color: colors[cIdx % colors.length],
-        dotClass: dotClasses[cIdx % dotClasses.length],
       });
-      cIdx++;
+    });
+
+    // Sắp xếp giảm dần theo tỷ trọng và số lượng bán
+    categoryBreakdown.sort((a, b) => b.quantity - a.quantity || b.percent - a.percent);
+
+    categoryBreakdown.forEach((item, idx) => {
+      const palette = CATEGORY_PALETTES[idx % CATEGORY_PALETTES.length];
+      item.color = palette.color;
+      item.gradient = palette.gradient;
+      item.barBg = palette.barBg;
+      item.dotClass = palette.dotClass;
+      item.lightBg = palette.lightBg;
+      item.textColor = palette.textColor;
     });
   }
   // Nếu không có sản phẩm nào bán ra, giữ categoryBreakdown rỗng, không tạo số liệu giả
@@ -288,6 +396,8 @@ function calculateSQLiteAnalytics(orders, products, period, isCustomActive, star
 export default function AnalyticsTab({ onNavigateTab }) {
   const [activePeriod, setActivePeriod] = useState('MONTHLY');
   const [chartType, setChartType] = useState('area'); // 'area' | 'bar' | 'line'
+  const [categoryViewMode, setCategoryViewMode] = useState('column'); // 'column' | 'bar'
+  const [hoveredCatIndex, setHoveredCatIndex] = useState(null);
   const [customStartDate, setCustomStartDate] = useState('');
   const [customEndDate, setCustomEndDate] = useState('');
   const [isCustomDateActive, setIsCustomDateActive] = useState(false);
@@ -489,24 +599,50 @@ export default function AnalyticsTab({ onNavigateTab }) {
   const linePath1 = createLinePath(points1);
   const linePath2 = createLinePath(points2);
 
-  // Donut chart categories
-  const categoryData = (currentAnalytics.categoryBreakdown && currentAnalytics.categoryBreakdown.length > 0)
-    ? currentAnalytics.categoryBreakdown
-    : [];
+  // Dữ liệu cơ cấu bán hàng theo danh mục sản phẩm (Column / Bar Chart)
+  const categoryData = useMemo(() => {
+    const rawList = (currentAnalytics.categoryBreakdown && currentAnalytics.categoryBreakdown.length > 0)
+      ? currentAnalytics.categoryBreakdown
+      : (fallbackAnalytics.categoryBreakdown || []);
 
-  const radius = 64;
-  const circumference = 2 * Math.PI * radius;
-  let accumulatedDash = 0;
-  const donutSegments = categoryData.map((cat) => {
-    const strokeDash = (cat.percent / 100) * circumference;
-    const offset = -accumulatedDash;
-    accumulatedDash += strokeDash;
-    return {
-      ...cat,
-      strokeDash: `${strokeDash.toFixed(1)} ${circumference.toFixed(1)}`,
-      offset: offset.toFixed(1),
-    };
-  });
+    if (!rawList || rawList.length === 0) return [];
+
+    // Nhóm và chuẩn hoá tên danh mục sản phẩm (không phân biệt nam/nữ)
+    const aggMap = new Map();
+    rawList.forEach((item) => {
+      const name = normalizeCategoryName(item.name);
+      const prev = aggMap.get(name) || { quantity: 0, revenue: 0 };
+      aggMap.set(name, {
+        name,
+        quantity: prev.quantity + Number(item.quantity || 0),
+        revenue: prev.revenue + Number(item.revenue || 0),
+      });
+    });
+
+    const totalQty = Array.from(aggMap.values()).reduce((sum, v) => sum + v.quantity, 0);
+
+    const list = Array.from(aggMap.values()).map((item) => ({
+      ...item,
+      percent: totalQty > 0 ? Math.round((item.quantity / totalQty) * 1000) / 10 : 0,
+    }));
+
+    // Sắp xếp giảm dần theo số lượng / tỷ trọng bán
+    list.sort((a, b) => b.quantity - a.quantity || b.percent - a.percent);
+
+    // Gán bảng màu và hiệu ứng gradient cao cấp
+    return list.map((item, idx) => {
+      const palette = CATEGORY_PALETTES[idx % CATEGORY_PALETTES.length];
+      return {
+        ...item,
+        color: item.color || palette.color,
+        gradient: palette.gradient,
+        barBg: palette.barBg,
+        dotClass: palette.dotClass,
+        lightBg: palette.lightBg,
+        textColor: palette.textColor,
+      };
+    });
+  }, [currentAnalytics.categoryBreakdown, fallbackAnalytics.categoryBreakdown]);
 
   // Orders Table mapping
   const normalizedOrders =
@@ -1294,70 +1430,227 @@ export default function AnalyticsTab({ onNavigateTab }) {
           </div>
         </div>
 
-        {/* Donut Chart (4 cols) Thống kê Cơ cấu bán hàng từ SQLite */}
-        <div className="lg:col-span-4 bg-white p-6 sm:p-7 rounded-3xl border border-stone-200/80 shadow-xs flex flex-col justify-between">
-          <div>
-            <span className="text-xs font-semibold text-stone-400 block tracking-wide">
-              Traffic & Categories
-            </span>
-            <h3 className="text-base font-bold text-stone-800 mb-4">Cơ Cấu Bán Hàng</h3>
-          </div>
-
-          <div className="flex flex-col items-center justify-center my-4 relative">
-            <svg width="180" height="180" viewBox="0 0 180 180" className="transform -rotate-90">
-              <circle
-                cx="90"
-                cy="90"
-                r={radius}
-                fill="transparent"
-                stroke="#F3F4F6"
-                strokeWidth="26"
-              />
-
-              {donutSegments.map((seg, idx) => (
-                <circle
-                  key={`donut-seg-${idx}`}
-                  cx="90"
-                  cy="90"
-                  r={radius}
-                  fill="transparent"
-                  stroke={seg.color}
-                  strokeWidth="26"
-                  strokeDasharray={seg.strokeDash}
-                  strokeDashoffset={seg.offset}
-                  strokeLinecap="round"
-                  className="transition-all duration-500 hover:opacity-90 cursor-pointer"
-                >
-                  <title>{`${seg.name}: ${seg.percent}% (${seg.quantity || 0} sản phẩm)`}</title>
-                </circle>
-              ))}
-            </svg>
-
-            <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-              <span className="text-xs font-semibold text-stone-400 uppercase tracking-widest text-[9px]">
-                Tổng Thể
+        {/* Biểu Đồ Hình Cột Cơ Cấu Bán Hàng Theo Danh Mục Sản Phẩm (4 cols) */}
+        <div className="lg:col-span-4 bg-white p-6 sm:p-7 rounded-3xl border border-stone-200/80 shadow-xs flex flex-col justify-between relative overflow-hidden">
+          {/* Header */}
+          <div className="flex items-start justify-between gap-2 mb-2">
+            <div>
+              <span className="text-[11px] font-bold text-stone-400 uppercase tracking-wider block">
+                Traffic & Categories
               </span>
-              <span className="text-xl font-black text-stone-900 font-mono">
-                {categoryData.length > 0 ? '100%' : '0%'}
-              </span>
+              <h3 className="text-base font-bold text-stone-800 mt-0.5">Cơ Cấu Bán Hàng</h3>
+              <p className="text-[11px] text-stone-400">Theo danh mục sản phẩm LifeWear</p>
+            </div>
+
+            {/* Toggle Chế độ xem: Cột Đứng / Cột Ngang */}
+            <div className="flex items-center bg-stone-100 p-0.5 rounded-xl border border-stone-200/60 text-[11px]">
+              <button
+                type="button"
+                onClick={() => setCategoryViewMode('column')}
+                title="Biểu đồ cột đứng"
+                className={`px-2 py-1 rounded-lg font-semibold transition-all flex items-center gap-1 ${
+                  categoryViewMode === 'column'
+                    ? 'bg-white text-stone-900 shadow-2xs'
+                    : 'text-stone-500 hover:text-stone-800'
+                }`}
+              >
+                <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor">
+                  <rect x="3" y="10" width="4" height="11" rx="1" />
+                  <rect x="10" y="4" width="4" height="17" rx="1" />
+                  <rect x="17" y="13" width="4" height="8" rx="1" />
+                </svg>
+                <span className="hidden sm:inline">Cột Đứng</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setCategoryViewMode('bar')}
+                title="Biểu đồ cột ngang"
+                className={`px-2 py-1 rounded-lg font-semibold transition-all flex items-center gap-1 ${
+                  categoryViewMode === 'bar'
+                    ? 'bg-white text-stone-900 shadow-2xs'
+                    : 'text-stone-500 hover:text-stone-800'
+                }`}
+              >
+                <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor">
+                  <rect x="3" y="4" width="17" height="4" rx="1" />
+                  <rect x="3" y="10" width="11" height="4" rx="1" />
+                  <rect x="3" y="16" width="14" height="4" rx="1" />
+                </svg>
+                <span className="hidden sm:inline">Cột Ngang</span>
+              </button>
             </div>
           </div>
 
-          <div className="grid grid-cols-3 gap-2 pt-4 border-t border-stone-100 text-center">
-            {categoryData.length > 0 ? (
-              categoryData.slice(0, 3).map((cat, idx) => (
-                <div key={`donut-legend-${idx}`} className="space-y-1">
-                  <div className="text-base font-black text-stone-900 font-mono">{cat.percent}%</div>
-                  <div className="flex items-center justify-center gap-1.5 text-[10px] text-stone-500 font-medium">
-                    <span className={`w-2 h-2 rounded-full ${cat.dotClass || 'bg-pink-500'}`} style={{ backgroundColor: cat.color }}></span>
-                    <span className="truncate max-w-[80px]" title={`${cat.name} (${formatVND(cat.revenue || 0)})`}>
-                      {cat.name}
-                    </span>
-                  </div>
+          {/* Main Visual: Biểu Đồ Hình Cột */}
+          {categoryData.length > 0 ? (
+            categoryViewMode === 'column' ? (
+              /* Biểu Đồ Cột Đứng */
+              <div className="relative my-2 pt-2">
+                {/* Horizontal reference lines */}
+                <div className="absolute inset-x-0 top-6 bottom-14 flex flex-col justify-between pointer-events-none opacity-25">
+                  <div className="border-b border-dashed border-stone-300 w-full"></div>
+                  <div className="border-b border-dashed border-stone-300 w-full"></div>
+                  <div className="border-b border-dashed border-stone-300 w-full"></div>
+                  <div className="border-b border-stone-200 w-full"></div>
                 </div>
-              ))
+
+                {/* Columns Container */}
+                <div className="relative h-[200px] flex items-end justify-around gap-2 px-1 pb-14">
+                  {categoryData.map((cat, idx) => {
+                    const isHovered = hoveredCatIndex === idx;
+                    // Proportional height with minimum height of 18% so text and bar look great
+                    const barHeightPct = Math.max(18, Math.min(100, cat.percent));
+
+                    return (
+                      <div
+                        key={`bar-col-${idx}`}
+                        className="flex-1 max-w-[88px] h-full flex flex-col justify-end items-center group cursor-pointer relative"
+                        onMouseEnter={() => setHoveredCatIndex(idx)}
+                        onMouseLeave={() => setHoveredCatIndex(null)}
+                      >
+                        {/* Hover Tooltip Popup */}
+                        {isHovered && (
+                          <div className="absolute -top-11 z-30 bg-stone-900/95 backdrop-blur-md text-white text-xs py-1.5 px-3 rounded-xl shadow-xl whitespace-nowrap pointer-events-none animate-in fade-in zoom-in-95 duration-150 border border-stone-700/50">
+                            <div className="font-bold flex items-center gap-1.5">
+                              <span className={`w-2 h-2 rounded-full ${cat.dotClass}`}></span>
+                              <span>{cat.name}</span>
+                            </div>
+                            <div className="text-[10px] text-stone-300 font-mono flex items-center gap-2 mt-0.5">
+                              <span>{cat.quantity} sản phẩm ({cat.percent}%)</span>
+                              <span>•</span>
+                              <span className="text-pink-300 font-semibold">{formatVND(cat.revenue)}</span>
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Top Label: Percent */}
+                        <div className={`text-xs font-black font-mono mb-2 transition-all duration-300 flex flex-col items-center ${
+                          isHovered ? 'scale-110 ' + cat.textColor : 'text-stone-800'
+                        }`}>
+                          <span>{cat.percent}%</span>
+                        </div>
+
+                        {/* Column Bar Track */}
+                        <div className="w-full max-w-[48px] h-[125px] bg-stone-100/90 rounded-2xl p-1 flex flex-col justify-end relative shadow-inner border border-stone-200/50 overflow-hidden">
+                          {/* Inner Bar Fill */}
+                          <div
+                            className={`w-full rounded-xl ${cat.barBg} transition-all duration-700 ease-out relative overflow-hidden shadow-sm flex flex-col justify-between items-center py-1 ${
+                              isHovered ? 'brightness-110 shadow-md ring-2 ring-white/70' : ''
+                            }`}
+                            style={{ height: `${barHeightPct}%` }}
+                          >
+                            {/* Glossy shine reflection on top of bar */}
+                            <div className="w-full h-2 bg-gradient-to-b from-white/40 to-transparent rounded-t-xl shrink-0"></div>
+
+                            {/* Units count inside bar if tall enough */}
+                            {barHeightPct >= 35 && (
+                              <span className="text-[10px] font-black text-white/95 font-mono tracking-tight drop-shadow-xs mb-0.5">
+                                {cat.quantity}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Bottom Category Label (Anchored below) */}
+                        <div className="absolute -bottom-1 inset-x-0 text-center px-0.5">
+                          <span
+                            className={`text-[11px] font-bold block truncate transition-colors duration-200 ${
+                              isHovered ? 'text-pink-600' : 'text-stone-700'
+                            }`}
+                            title={`${cat.name}: ${cat.quantity} sản phẩm (${cat.percent}%)`}
+                          >
+                            {cat.name}
+                          </span>
+                          <span className="text-[10px] text-stone-400 font-mono block">
+                            {cat.quantity} sản phẩm
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
             ) : (
-              <div className="col-span-3 text-stone-400 text-xs py-3 text-center font-normal">
+              /* Biểu Đồ Cột Ngang (Horizontal Progress Bars) */
+              <div className="space-y-2.5 my-3 max-h-[220px] overflow-y-auto pr-1">
+                {categoryData.map((cat, idx) => {
+                  const isHovered = hoveredCatIndex === idx;
+                  return (
+                    <div
+                      key={`bar-row-${idx}`}
+                      className={`p-2 rounded-2xl transition border cursor-pointer ${
+                        isHovered
+                          ? 'bg-stone-50 border-stone-200/80 shadow-2xs'
+                          : 'hover:bg-stone-50/60 border-transparent'
+                      }`}
+                      onMouseEnter={() => setHoveredCatIndex(idx)}
+                      onMouseLeave={() => setHoveredCatIndex(null)}
+                    >
+                      <div className="flex items-center justify-between mb-1.5 text-xs">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className={`w-2.5 h-2.5 rounded-full ${cat.dotClass} shrink-0`}></span>
+                          <span className="font-bold text-stone-800 truncate" title={cat.name}>
+                            {cat.name}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2 font-mono shrink-0">
+                          <span className="text-stone-400 text-[11px]">{cat.quantity} sp</span>
+                          <span className="font-black text-stone-900">{cat.percent}%</span>
+                        </div>
+                      </div>
+                      <div className="w-full h-3 bg-stone-100 rounded-full overflow-hidden p-0.5 border border-stone-200/40">
+                        <div
+                          className={`h-full rounded-full bg-gradient-to-r ${cat.gradient} transition-all duration-700 relative`}
+                          style={{ width: `${Math.max(6, cat.percent)}%` }}
+                        >
+                          <div className="absolute inset-0 bg-gradient-to-b from-white/30 to-transparent rounded-full"></div>
+                        </div>
+                      </div>
+                      <div className="flex items-center justify-between mt-1 text-[10px] text-stone-400 font-mono">
+                        <span>Doanh thu danh mục</span>
+                        <span className="font-semibold text-stone-700">{formatVND(cat.revenue)}</span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )
+          ) : (
+            <div className="py-12 flex flex-col items-center justify-center text-center">
+              <div className="w-12 h-12 rounded-2xl bg-stone-100 flex items-center justify-center text-stone-400 mb-3">
+                <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+                </svg>
+              </div>
+              <span className="text-xs font-semibold text-stone-500">Chưa có giao dịch danh mục</span>
+              <span className="text-[11px] text-stone-400 mt-0.5">Số liệu sẽ hiển thị ngay khi có đơn hàng</span>
+            </div>
+          )}
+
+          {/* Bottom Summary Footer: Thống kê nhanh từng danh mục */}
+          <div className="pt-3 border-t border-stone-100 mt-2">
+            {categoryData.length > 0 ? (
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-center">
+                {categoryData.slice(0, 3).map((cat, idx) => (
+                  <div
+                    key={`bar-legend-${idx}`}
+                    className="p-2 rounded-xl bg-stone-50/80 border border-stone-100 hover:border-stone-200 transition"
+                  >
+                    <div className="flex items-center justify-center gap-1.5 mb-0.5">
+                      <span className={`w-2 h-2 rounded-full ${cat.dotClass}`}></span>
+                      <span className="text-[10px] font-bold text-stone-700 truncate max-w-[85px]" title={cat.name}>
+                        {cat.name}
+                      </span>
+                    </div>
+                    <div className="text-xs font-black text-stone-900 font-mono">{cat.percent}%</div>
+                    <div className="text-[10px] text-stone-400 font-mono truncate" title={formatVND(cat.revenue)}>
+                      {formatVND(cat.revenue)}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="text-stone-400 text-xs py-2 text-center font-normal">
                 Chưa có dữ liệu cơ cấu ngành hàng
               </div>
             )}

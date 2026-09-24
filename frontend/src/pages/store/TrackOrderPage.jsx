@@ -131,17 +131,7 @@ export default function TrackOrderPage() {
                       it.image ||
                       'https://images.unsplash.com/photo-1544441893-675973e31985?q=80&w=600&auto=format&fit=crop',
                   }))
-                : [
-                    {
-                      name: 'Sản phẩm H2T LifeWear',
-                      price: bo.summary?.total || 784000,
-                      quantity: 1,
-                      size: 'M',
-                      color: 'Tiêu chuẩn',
-                      image:
-                        'https://images.unsplash.com/photo-1544441893-675973e31985?q=80&w=600&auto=format&fit=crop',
-                    },
-                  ],
+                : [],
             total: bo.summary?.total || 0,
             paymentMethod: bo.payment?.method || 'cod',
           };
@@ -624,33 +614,39 @@ export default function TrackOrderPage() {
                     <h3 className="text-sm font-semibold text-ink mb-4 uppercase tracking-wider">
                       Chi Tiết Sản Phẩm Trong Kiện Hàng
                     </h3>
-                    <div className="divide-y divide-subtle">
-                      {(order.items || []).map((item, idx) => (
-                        <div
-                          key={idx}
-                          className="py-4 first:pt-0 last:pb-0 flex items-center gap-4"
-                        >
-                          <img
-                            src={
-                              item.image ||
-                              'https://images.unsplash.com/photo-1544441893-675973e31985?q=80&w=200&auto=format&fit=crop'
-                            }
-                            alt={item.name}
-                            className="w-16 h-20 object-cover rounded-lg bg-stone/10 shrink-0"
-                          />
-                          <div className="flex-grow">
-                            <h4 className="text-xs font-medium text-ink mb-1">{item.name}</h4>
-                            <p className="text-[11px] text-stone">
-                              Phân loại: Size {item.size || 'M'} • {item.color || 'Tiêu chuẩn'}
-                            </p>
-                            <p className="text-xs font-semibold text-ink mt-1">
-                              Số lượng: {item.quantity || 1} ×{' '}
-                              {(item.price || 0).toLocaleString('vi-VN')}₫
-                            </p>
+                    {(!order.items || order.items.length === 0) ? (
+                      <p className="text-xs text-stone italic py-4">
+                        Không có chi tiết sản phẩm cho đơn hàng này
+                      </p>
+                    ) : (
+                      <div className="divide-y divide-subtle">
+                        {order.items.map((item, idx) => (
+                          <div
+                            key={idx}
+                            className="py-4 first:pt-0 last:pb-0 flex items-center gap-4"
+                          >
+                            <img
+                              src={
+                                item.image ||
+                                'https://images.unsplash.com/photo-1544441893-675973e31985?q=80&w=200&auto=format&fit=crop'
+                              }
+                              alt={item.name}
+                              className="w-16 h-20 object-cover rounded-lg bg-stone/10 shrink-0"
+                            />
+                            <div className="flex-grow">
+                              <h4 className="text-xs font-medium text-ink mb-1">{item.name}</h4>
+                              <p className="text-[11px] text-stone">
+                                Phân loại: Size {item.size || 'M'} • {item.color || 'Tiêu chuẩn'}
+                              </p>
+                              <p className="text-xs font-semibold text-ink mt-1">
+                                Số lượng: {item.quantity || 1} ×{' '}
+                                {(item.price || 0).toLocaleString('vi-VN')}₫
+                              </p>
+                            </div>
                           </div>
-                        </div>
-                      ))}
-                    </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
 
                   {/* Right 5 cols: Address & Total */}

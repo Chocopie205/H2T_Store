@@ -182,6 +182,8 @@ export default function Header({ isSolidWhite = false }) {
     setIsSearchSuggestionsOpen(false);
     if (!query) return;
     navigate(`/catalog?q=${encodeURIComponent(query)}`);
+    setDesktopSearchQuery('');
+    setSearchResults([]);
   };
 
   const handleSearchInput = (val) => {

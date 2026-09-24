@@ -333,27 +333,9 @@ class InventoryService {
       }
       this._saveInventory();
 
-      // Đồng bộ cập nhật thẳng vào CSDL SQLite Backend nếu có quyền Admin
-      try {
-        const authHeaders = getAdminAuthHeaders();
-        if (authHeaders) {
-          for (const u of updatedList) {
-            await apiClient
-              .put(
-                `/admin/products/${u.id}`,
-                {
-                  stockQuantity: u.stock,
-                  sizeStock: JSON.stringify(u.sizeStock),
-                },
-                { headers: authHeaders }
-              )
-              .catch(() => {});
-          }
-          if (typeof window !== 'undefined') {
-            sessionStorage.removeItem('h2t_real_products_cache');
-          }
-        }
-      } catch (e) {}
+      if (typeof window !== 'undefined') {
+        sessionStorage.removeItem('h2t_real_products_cache');
+      }
     }
   }
 

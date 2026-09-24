@@ -3,6 +3,7 @@ package com.h2t.store.service;
 import com.h2t.store.dto.*;
 import com.h2t.store.entity.*;
 import com.h2t.store.repository.*;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -21,6 +22,8 @@ public class AdminService {
     private final UserVoucherRepository userVoucherRepository;
     private final CartItemRepository cartItemRepository;
     private final CategoryRepository categoryRepository;
+    private final AuditLogRepository auditLogRepository;
+    private final PasswordEncoder passwordEncoder;
 
     public AdminService(OrderRepository orderRepository,
                         ProductRepository productRepository,
@@ -28,7 +31,9 @@ public class AdminService {
                         OrderService orderService,
                         UserVoucherRepository userVoucherRepository,
                         CartItemRepository cartItemRepository,
-                        CategoryRepository categoryRepository) {
+                        CategoryRepository categoryRepository,
+                        AuditLogRepository auditLogRepository,
+                        PasswordEncoder passwordEncoder) {
         this.orderRepository = orderRepository;
         this.productRepository = productRepository;
         this.userRepository = userRepository;
@@ -36,6 +41,8 @@ public class AdminService {
         this.userVoucherRepository = userVoucherRepository;
         this.cartItemRepository = cartItemRepository;
         this.categoryRepository = categoryRepository;
+        this.auditLogRepository = auditLogRepository;
+        this.passwordEncoder = passwordEncoder;
     }
 
     /**
@@ -719,24 +726,8 @@ public class AdminService {
         for (Order o : filteredOrders) {
             if (o.getItems() != null) {
                 for (OrderItem it : o.getItems()) {
-                    String catName = "Trang Phục Khác";
-                    if (it.getProductId() != null && productMap.containsKey(it.getProductId())) {
-                        Product p = productMap.get(it.getProductId());
-                        if (p.getGroup() != null && !p.getGroup().isBlank()) {
-                            catName = p.getGroup();
-                        } else if (p.getSubCategoryName() != null && !p.getSubCategoryName().isBlank()) {
-                            catName = p.getSubCategoryName();
-                        }
-                    } else if (it.getProductName() != null) {
-                        String name = it.getProductName().toLowerCase();
-                        if (name.contains("khoác") || name.contains("jacket") || name.contains("blazer") || name.contains("vest")) {
-                            catName = "Áo Khoác & Giữ Nhiệt";
-                        } else if (name.contains("sơ mi") || name.contains("polo") || name.contains("thun") || name.contains("áo")) {
-                            catName = "Áo Sơ Mi & Polo";
-                        } else if (name.contains("quần") || name.contains("pant") || name.contains("short")) {
-                            catName = "Quần Âu & Jeans";
-                        }
-                    }
+                    Product p = (it.getProductId() != null) ? productMap.get(it.getProductId()) : null;
+                    String catName = normalizeProductCategory(p, it.getProductName());
 
                     long qty = it.getQuantity() != null ? it.getQuantity() : 1L;
                     double itemTotal = it.getPrice() != null ? it.getPrice() * qty : 0.0;
@@ -749,30 +740,105 @@ public class AdminService {
 
         long totalSoldQty = categoryQuantityMap.values().stream().mapToLong(Long::longValue).sum();
         List<RevenueAnalyticsDto.CategoryShareDto> breakdown = new ArrayList<>();
-        String[] colors = new String[]{"#EC4899", "#8B5CF6", "#F59E0B", "#06B6D4", "#10B981"};
-        int cIdx = 0;
+        String[] colors = new String[]{"#EC4899", "#8B5CF6", "#06B6D4", "#F59E0B", "#10B981", "#3B82F6"};
 
         if (totalSoldQty > 0) {
             for (Map.Entry<String, Long> entry : categoryQuantityMap.entrySet()) {
                 double pct = Math.round((entry.getValue() * 1000.0) / totalSoldQty) / 10.0;
-                String col = colors[cIdx % colors.length];
-                cIdx++;
                 breakdown.add(new RevenueAnalyticsDto.CategoryShareDto(
                         entry.getKey(),
                         pct,
                         categoryRevenueMap.getOrDefault(entry.getKey(), 0.0),
                         entry.getValue(),
-                        col
+                        colors[0]
                 ));
             }
+            breakdown.sort((a, b) -> Double.compare(b.getPercent(), a.getPercent()));
+            for (int i = 0; i < breakdown.size(); i++) {
+                breakdown.get(i).setColor(colors[i % colors.length]);
+            }
         } else {
-            // Mặc định phân bổ chuẩn nếu chưa phát sinh đơn trong khung thời gian
-            breakdown.add(new RevenueAnalyticsDto.CategoryShareDto("Áo Khoác & Giữ Nhiệt", 55.0, 0.0, 0L, "#EC4899"));
-            breakdown.add(new RevenueAnalyticsDto.CategoryShareDto("Áo Sơ Mi & Polo", 33.0, 0.0, 0L, "#8B5CF6"));
-            breakdown.add(new RevenueAnalyticsDto.CategoryShareDto("Quần Âu & Jeans", 12.0, 0.0, 0L, "#F59E0B"));
+            // Mặc định phân bổ danh mục chuẩn theo ngành hàng sản phẩm nếu chưa có đơn
+            breakdown.add(new RevenueAnalyticsDto.CategoryShareDto("Áo Khoác Gió & Phao", 0.0, 0.0, 0L, "#EC4899"));
+            breakdown.add(new RevenueAnalyticsDto.CategoryShareDto("Áo Blazer & Vest", 0.0, 0.0, 0L, "#8B5CF6"));
+            breakdown.add(new RevenueAnalyticsDto.CategoryShareDto("Áo Thun & Polo", 0.0, 0.0, 0L, "#06B6D4"));
         }
 
         dto.setCategoryBreakdown(breakdown);
         return dto;
+    }
+
+    private String normalizeProductCategory(Product p, String fallbackName) {
+        String pName = fallbackName != null ? fallbackName : (p != null && p.getName() != null ? p.getName() : "");
+        String subName = (p != null && p.getSubCategoryName() != null) ? p.getSubCategoryName().trim() : "";
+        String subSlug = (p != null && p.getSubCategory() != null) ? p.getSubCategory().trim().toLowerCase() : "";
+
+        if (!subName.isEmpty()) {
+            String cleaned = subName.replaceAll("(?i)\\s+(Nam|Nữ|Unisex)$", "").trim();
+            if (cleaned.equalsIgnoreCase("áo thun & croptop")) return "Áo Thun & Polo";
+            if (cleaned.equalsIgnoreCase("áo sơ mi & áo kiểu")) return "Áo Sơ Mi";
+            if (cleaned.equalsIgnoreCase("quần kaki & baggy") || cleaned.equalsIgnoreCase("quần tây & ống rộng")) return "Quần Kaki & Quần Âu";
+            if (cleaned.equalsIgnoreCase("áo khoác cardigan")) return "Áo Len & Cardigan";
+            if (!cleaned.isEmpty()) return cleaned;
+        }
+
+        if (subSlug.contains("blazer") || subSlug.contains("vest")) return "Áo Blazer & Vest";
+        if (subSlug.contains("khoac") || subSlug.contains("jacket") || subSlug.contains("phao")) return "Áo Khoác Gió & Phao";
+        if (subSlug.contains("thun") || subSlug.contains("polo") || subSlug.contains("tshirt")) return "Áo Thun & Polo";
+        if (subSlug.contains("so-mi") || subSlug.contains("shirt")) return "Áo Sơ Mi";
+        if (subSlug.contains("jean") || subSlug.contains("denim")) return "Quần Jean & Denim";
+        if (subSlug.contains("kaki") || subSlug.contains("chino") || subSlug.contains("tay")) return "Quần Kaki & Quần Âu";
+        if (subSlug.contains("short")) return "Quần Short";
+        if (subSlug.contains("dam") || subSlug.contains("dress") || subSlug.contains("vay")) return "Đầm Liền & Chân Váy";
+        if (subSlug.contains("hoodie") || subSlug.contains("sweat")) return "Áo Nỉ & Hoodie";
+        if (subSlug.contains("len") || subSlug.contains("knit")) return "Áo Len & Cardigan";
+
+        String n = pName.toLowerCase();
+        if (n.contains("blazer") || n.contains("vest")) return "Áo Blazer & Vest";
+        if (n.contains("khoác") || n.contains("jacket") || n.contains("parka") || n.contains("phao") || n.contains("bomber")) return "Áo Khoác Gió & Phao";
+        if (n.contains("polo") || n.contains("thun") || n.contains("t-shirt") || n.contains("bồ đào nha") || n.contains("croptop")) return "Áo Thun & Polo";
+        if (n.contains("sơ mi") || n.contains("shirt")) return "Áo Sơ Mi";
+        if (n.contains("jean") || n.contains("denim") || n.contains("bò")) return "Quần Jean & Denim";
+        if (n.contains("kaki") || n.contains("âu") || n.contains("tây") || n.contains("chino")) return "Quần Kaki & Quần Âu";
+        if (n.contains("short") || n.contains("soóc") || n.contains("lửng")) return "Quần Short";
+        if (n.contains("đầm") || n.contains("váy") || n.contains("dress") || n.contains("skirt")) return "Đầm Liền & Chân Váy";
+        if (n.contains("hoodie") || n.contains("nỉ")) return "Áo Nỉ & Hoodie";
+        if (n.contains("len") || n.contains("cardigan")) return "Áo Len & Cardigan";
+        if (n.contains("túi") || n.contains("balo") || n.contains("mũ") || n.contains("nón") || n.contains("thắt lưng") || n.contains("ví") || n.contains("tất") || n.contains("giày")) return "Phụ Kiện";
+
+        return "Trang Phục Khác";
+    }
+
+    @Transactional
+    public AuditLog logAudit(String adminEmail, String action, String details, String ipAddress, String userAgent) {
+        AuditLog log = new AuditLog(adminEmail, action, details, ipAddress, userAgent);
+        return auditLogRepository.save(log);
+    }
+
+    @Transactional(readOnly = true)
+    public List<AuditLog> getAuditLogs() {
+        return auditLogRepository.findTop100ByOrderByCreatedAtDesc();
+    }
+
+    @Transactional
+    public void changeAdminPassword(String adminEmail, String currentPassword, String newPassword) {
+        if (adminEmail == null || adminEmail.isBlank()) {
+            throw new IllegalArgumentException("Không xác định được danh tính quản trị viên");
+        }
+        User admin = userRepository.findByEmail(adminEmail)
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy tài khoản quản trị viên"));
+
+        if (!passwordEncoder.matches(currentPassword, admin.getPasswordHash())) {
+            throw new IllegalArgumentException("Mật khẩu hiện tại không chính xác");
+        }
+
+        if (newPassword == null || newPassword.trim().length() < 6) {
+            throw new IllegalArgumentException("Mật khẩu mới phải có tối thiểu 6 ký tự");
+        }
+
+        admin.setPasswordHash(passwordEncoder.encode(newPassword.trim()));
+        userRepository.save(admin);
+
+        logAudit(adminEmail, "PASSWORD_CHANGE", "Đổi mật khẩu quản trị viên thành công", null, null);
     }
 }

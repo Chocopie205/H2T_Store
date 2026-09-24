@@ -299,8 +299,8 @@ export default function WishlistPage() {
           </div>
         </div>
 
-        {/* Wishlist Grid */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6">
+        {/* Wishlist Grid - Compact 5 to 6 Columns */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3 sm:gap-4">
           {products.map((product) => {
             const hasSale = product.originalPrice && product.originalPrice > product.price;
             const discountPercent = hasSale
@@ -313,7 +313,7 @@ export default function WishlistPage() {
             return (
               <div
                 key={product.id}
-                className="group relative bg-white rounded-2xl border border-stone-200/90 shadow-2xs hover:shadow-md transition-all duration-300 flex flex-col overflow-hidden"
+                className="group relative bg-white rounded-xl border border-stone-200/90 shadow-2xs hover:shadow-md transition-all duration-300 flex flex-col overflow-hidden"
                 data-product-card={product.id}
               >
                 {/* Image Container */}
@@ -333,16 +333,13 @@ export default function WishlistPage() {
                   </Link>
 
                   {/* Top Left Badges: Sale or NEW */}
-                  <div
-                    className="absolute top-2 left-2 flex flex-col gap-1 z-10 pointer-events-none"
-                    style={{ top: '10px', left: '10px' }}
-                  >
+                  <div className="absolute top-2 left-2 flex flex-col gap-1 z-10 pointer-events-none">
                     {hasSale ? (
-                      <span className="bg-crimson text-white text-[10px] font-bold px-2 py-0.5 rounded shadow-2xs">
+                      <span className="bg-crimson text-white text-[9px] font-bold px-2 py-0.5 rounded-full shadow-xs tracking-wider">
                         -{discountPercent}%
                       </span>
                     ) : product.isNew ? (
-                      <span className="bg-ink text-white text-[10px] font-bold px-2 py-0.5 rounded shadow-2xs">
+                      <span className="bg-ink/90 text-white text-[9px] font-semibold px-2 py-0.5 rounded-full shadow-xs tracking-wider">
                         MỚI
                       </span>
                     ) : null}
@@ -352,14 +349,13 @@ export default function WishlistPage() {
                   <button
                     type="button"
                     onClick={(e) => handleRemove(e, product.id)}
-                    className="remove-wishlist-item-btn absolute top-2 right-2 z-20 w-8 h-8 rounded-full bg-white/95 hover:bg-white text-crimson shadow-xs border border-rose-200 flex items-center justify-center transition hover:scale-110 cursor-pointer"
-                    style={{ top: '10px', right: '10px' }}
+                    className="remove-wishlist-item-btn absolute top-2 right-2 z-20 w-7 h-7 rounded-full bg-white/95 hover:bg-white text-crimson shadow-xs border border-rose-200 flex items-center justify-center transition hover:scale-110 cursor-pointer"
                     data-product-id={product.id}
                     title="Bỏ khỏi yêu thích"
                     aria-label="Bỏ khỏi yêu thích"
                   >
                     <svg
-                      className="w-4 h-4 fill-crimson"
+                      className="w-3.5 h-3.5 fill-crimson"
                       stroke="currentColor"
                       strokeWidth="1.8"
                       viewBox="0 0 24 24"
@@ -377,7 +373,7 @@ export default function WishlistPage() {
                     <button
                       type="button"
                       onClick={(e) => handleQuickAdd(e, product)}
-                      className="quick-add-cart-btn w-full py-2 px-3 bg-white/95 hover:bg-ink text-ink hover:text-white backdrop-blur-sm text-xs font-semibold rounded-xl shadow-sm border border-stone-200 transition-all duration-200 flex items-center justify-center gap-1.5 cursor-pointer"
+                      className="quick-add-cart-btn w-full py-1.5 px-2 bg-white/95 hover:bg-ink text-ink hover:text-white backdrop-blur-sm text-[11px] font-semibold rounded-lg shadow-sm border border-stone-200 transition-all duration-200 flex items-center justify-center gap-1 cursor-pointer"
                       data-product-id={product.id}
                       data-product-name={product.name}
                       data-product-price={product.price}
@@ -391,7 +387,7 @@ export default function WishlistPage() {
                       data-product-color={primaryColor}
                     >
                       <svg
-                        className="w-3.5 h-3.5"
+                        className="w-3 h-3"
                         fill="none"
                         stroke="currentColor"
                         strokeWidth="1.8"
@@ -403,36 +399,37 @@ export default function WishlistPage() {
                           d="M12 4.5v15m7.5-7.5h-15"
                         />
                       </svg>
-                      <span>Thêm Vào Giỏ</span>
+                      <span>Thêm Giỏ</span>
                     </button>
                   </div>
                 </div>
 
-                {/* Product Content */}
-                <div className="p-3.5 sm:p-4 flex flex-col flex-grow justify-between text-xs">
+                {/* Product Content - Compact Layout */}
+                <div className="p-2.5 sm:p-3 flex flex-col flex-grow justify-between text-xs">
                   <div>
                     {/* Category / Gender Tag */}
-                    <div className="text-[10px] uppercase font-mono tracking-wider text-stone-400 mb-1">
+                    <div className="text-[9px] uppercase font-mono tracking-wider text-stone-400 mb-0.5 line-clamp-1">
                       {product.subCategoryName || (product.gender === 'MEN' ? 'Nam' : 'Nữ')}
                     </div>
 
                     {/* Title */}
                     <Link
                       to={`/product-detail?id=${product.id}`}
-                      className="font-medium text-ink hover:text-crimson transition line-clamp-1 block mb-2 text-xs sm:text-sm"
+                      className="font-medium text-ink hover:text-crimson transition line-clamp-1 block mb-1 text-xs"
+                      title={product.name}
                     >
                       {product.name}
                     </Link>
                   </div>
 
                   {/* Price & View Link */}
-                  <div className="pt-2 border-t border-stone-100 flex items-baseline justify-between gap-2">
-                    <div className="flex items-baseline gap-1.5 font-mono">
-                      <span className="font-bold text-ink text-sm sm:text-base">
+                  <div className="pt-1.5 border-t border-stone-100 flex items-baseline justify-between gap-1.5">
+                    <div className="flex items-baseline gap-1 font-mono">
+                      <span className="font-bold text-ink text-xs sm:text-sm">
                         {cartService.formatPrice(product.price)}
                       </span>
                       {hasSale && (
-                        <span className="text-[11px] text-stone-400 line-through">
+                        <span className="text-[10px] text-stone-400 line-through">
                           {cartService.formatPrice(product.originalPrice)}
                         </span>
                       )}
@@ -440,7 +437,7 @@ export default function WishlistPage() {
 
                     <Link
                       to={`/product-detail?id=${product.id}`}
-                      className="text-[11px] text-stone hover:text-ink font-medium underline transition"
+                      className="text-[10px] text-stone hover:text-ink font-medium transition shrink-0"
                     >
                       Chi tiết →
                     </Link>

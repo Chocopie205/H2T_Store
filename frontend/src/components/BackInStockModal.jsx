@@ -51,7 +51,7 @@ export default function BackInStockModal() {
         color = 'Tiêu chuẩn',
       } = options || {};
 
-      await apiClient.post('/stock-alerts', {
+      const res = await apiClient.post('/stock-alerts', {
         productId,
         productName,
         size,
@@ -59,18 +59,22 @@ export default function BackInStockModal() {
         customerPhone: phone.trim(),
         customerEmail: email.trim(),
       });
+
+      if (res && res.success === false) {
+        throw new Error(res.message || 'Không thể gửi yêu cầu');
+      }
+
+      showToast(
+        `Đã ghi nhận! H2T sẽ gửi tin nhắn đến số ${phone} ngay khi size ${size} có hàng trở lại.`,
+        'success'
+      );
+      handleClose();
     } catch (err) {
       console.warn('Lỗi khi gửi yêu cầu báo hàng về:', err);
+      showToast(err.message || 'Không thể gửi yêu cầu, vui lòng thử lại sau.', 'error');
     } finally {
       setSubmitting(false);
     }
-
-    const { size = 'L' } = options || {};
-    showToast(
-      `Đã ghi nhận! H2T sẽ gửi tin nhắn đến số ${phone} ngay khi size ${size} có hàng trở lại.`,
-      'success'
-    );
-    handleClose();
   };
 
   if (!isOpen || !options) return null;
